@@ -97,7 +97,7 @@ exp0::exp0(const std::vector<std::string>& only, int iterations, bool completeGr
     const double FLAT_TEMPERATURE_C = 20.0;  // the energy model's ideal: no temperature penalty, minimum HVAC
     const int MAX_EXTRA_VEHICLES = 5;
 
-    string solutionsDir = string("solutions/") + (completeGraph ? "complete_" : "flatland_") + std::to_string(scale);
+    string solutionsDir = string("solutions/") + (completeGraph ? "complete_" + std::to_string(scale) : paths::flatlandDir(scale).substr(10));
     string summaryFile = paths::resultsDir(solutionsDir) + "baseline_summary.csv";
     bool writeHeader = !std::filesystem::exists(summaryFile);
     std::ofstream summary(summaryFile, std::ios::app);

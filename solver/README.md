@@ -17,7 +17,7 @@ solver/
 |---|---|
 | `Instance` | Loads an instance (customers, demands, time windows, coordinates, elevation), the short-path file and the weather file. Builds the distance and slope matrices and holds the current set of routes. Also writes route and detailed logs. |
 | `Route` | One vehicle route. Simulates the route over time (arrival, service and departure times, lateness, loading) and its energy use per minute (see [Energy model](#energy-model)). |
-| `MST` | Paths between pairs of customers along the minimum spanning tree: read per pair from a `*_short_paths.txt` file, or walked on the tree read from a `*_mst.txt` edge list. Legs are expanded into `SubStep`s. |
+| `MST` | The road network and the path between each pair of sites: read per pair from a `*_short_paths.txt` file, walked on the tree read from a `*_mst.txt` edge list, or, for a network with loops (`*_ring.txt`, tree plus ring road), chosen by Dijkstra over junctions and classed edges (town or arterial). |
 | `LNS` | Adaptive Large Neighbourhood Search (see [Search](#search)). |
 | `*.hpp` structs | Small value types: `SoCEntry`, `LegResult`, `StepResult`, `MinuteResult`, `SolutionScore`, `StoreData`, `StoreCount`, `Quadrant`. |
 
@@ -101,6 +101,8 @@ cmake --build build
 ./build/release/solver/ev_vrptw --year 2023   # weather year (default 2024; 2022–2025 available)
 ./build/release/solver/ev_vrptw --exp 0 --no-regen   # regen braking off; logs go to <City>_noregen/
 ./build/release/solver/ev_vrptw --exp 0 --start-hour 8   # minute 0 = 08:00 for the weather (default midnight); logs go to <City>_start08/
+./build/release/solver/ev_vrptw --network ring  # tree plus ring road (dataprep --network ring); results in flatland_<scale>_ring/
+./build/release/solver/ev_vrptw --network ring --path shortest --ring-speed 40   # shortest paths; ring at 40 km/h (default fastest, 60)
 ./build/release/solver/ev_vrptw --help
 ```
 
@@ -128,6 +130,7 @@ committed; generate the others with `dataprep/`.
 |---|---|
 | Instance CSV `data/processed/instances/<City>/<City>_<scale>_<benchmark>.csv` | `id,x,y,demand,ready_time,due_time,service_time,scaled_x,scaled_y,lat,lon,elevation` (first row is the depot; read by column position) |
 | Short paths `data/processed/short_paths/<benchmark>_short_paths.txt` | One line per pair, `from to: <steps>`; lines starting with `#` are ignored |
+| Ring network `data/processed/network/<benchmark>_ring.txt` (`--network ring`) | `J id x y` junctions (ids after the sites), then `E u v town\|arterial` edges. The junctions' positions and elevations per city are in `instances/<City>/<City>_<scale>_<benchmark>_ring_junctions.csv`, the profiles of every edge in `edge_profiles/<City>_<scale>_<benchmark>_ring.csv` |
 | MST `data/processed/mst/<benchmark>_mst.txt` | Used when there is no short-paths file. One tree edge per line, `u v` (0-based, depot 0); the path between two sites is found on the tree. Same paths as the short-paths format, which grows with the square of the sites (~400 MB at 1000) |
 | Weather CSV `data/weather/open-meteo/<year>/<City>-weather-<year>.csv` | Open-Meteo hourly data: `month,day,hour,temperature_2m,dew_point_2m,rain,...` |
 
@@ -141,6 +144,12 @@ committed; generate the others with `dataprep/`.
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the
   last one's. Fixed on 2026-11-23; it changes speed and energy slightly, so results from before differ.
+- [x] **The search estimated distances in a straight line.** Insertion detours, relatedness and the
+  route-distance estimate used the Euclidean site matrix, while the exact simulation walks the network
+  (2–3.5× longer). It now uses metres along each leg's network path. Fixed on 2026-12-19 (ring-road
+  branch); from a random start at 20,000 iterations r101 went 83.7 → 80.1 km, r205 91.6 → 88.0 km,
+  so the MST baselines should be re-solved.
+- [ ] Ring road: solve exp0 on `--network ring` for every benchmark (dataprep `--network ring` first), then exp1.
 
 ## Search
 
@@ -153,7 +162,8 @@ committed; generate the others with `dataprep/`.
    - a whole route, the shortest of three, so a vehicle can be freed;
    - late stops and stores related to them.
 2. **Repair**: reinserts them by greedy, regret-2 or regret-3 insertion, each with or without noise.
-   Positions are costed with an *estimate*: travel minutes along the network with no rain, slowed by
+   Positions are costed with an *estimate*: metres and travel minutes along each leg's network path
+   (not straight-line), with no rain, slowed by
    the load as in `Route`, and the slack each route has before its windows. It respects capacity and
    time windows through the cost.
 3. **Evaluate**: only the routes that changed are re-simulated, in full, without the per-minute log.
@@ -196,6 +206,13 @@ DEM is a surface model that includes buildings and trees):
 - **Acceleration**: `½·m·v²` at the start of each MST edge after a stop.
 - **Parked**: HVAC draw, by temperature band, while waiting or serving.
 
-Speed comes from the edge length band (25/35/55 km/h), slowed by gradient, rain and load.
+Speed comes from the edge length band (25/35/55 km/h) on town roads, or the arterial speed on the
+ring road and its links (60 km/h, `--ring-speed`), slowed by gradient, rain and load.
+
+On a network with loops each leg takes the **fastest** path (`--path fastest`, the default): least
+minutes with no load and no rain, over this city's grades. Rain and load slow every road alike, so
+they do not change the choice. Paths are chosen again whenever the terrain changes (`flattenCity`),
+so a flatland baseline uses flat-road paths and a re-simulation in a city uses that city's.
+`--path shortest` takes the fewest metres instead. On a tree there is one path either way.
 Rain also lengthens each stop: 10% above 2 mm/h, 20% above 8 mm/h.
 The constants are in `include/Route.hpp`.

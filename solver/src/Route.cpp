@@ -225,7 +225,7 @@ void Route::simulateRouteTimelineMST(const vector<vector<int>>& distanceMatrix,
             int step_dist = distanceMatrix[a][b];
             if (step_dist <= 0) continue;
             leg_distance += step_dist;
-            auto [notional_speed, _] = speedAndFactor(step_dist);
+            double notional_speed = notionalSpeed(a, b, step_dist, spanning_tree);
 
             const vector<EdgeSegment>* profile = spanning_tree.getSegments(a, b);
             if (profile == nullptr || profile->empty()) {
@@ -835,33 +835,42 @@ double Route::loadSpeedFactor(int load) {
 
 // Minutes to drive from -> to with no load and no rain, along the same terrain segments as
 // simulateLeg, not rounded. The search uses it to estimate arrival times.
+double Route::notionalSpeed(int a, int b, double step_dist, const MST& spanning_tree) {
+    return spanning_tree.isArterial(a, b) ? ARTERIAL_SPEED : speedAndFactor(step_dist).first;
+}
+
+double Route::edgeMinutes(int a, int b, const vector<vector<int>>& distanceMatrix,
+                          const vector<vector<double>>& slopeMatrix, const MST& spanning_tree) {
+    int step_dist = distanceMatrix[a][b];
+    if (step_dist <= 0) return 0.0;
+    double notional_speed = notionalSpeed(a, b, step_dist, spanning_tree);
+    double minutes = 0.0;
+    auto drive = [&](double length, double dz) {
+        double grade = std::clamp(dz / length, -MAX_GRADE, MAX_GRADE);
+        double speed = notional_speed * speedModifier(grade, 0.0, 0);
+        minutes += length / (speed * 1000.0 / 60.0);
+    };
+    const vector<EdgeSegment>* profile = spanning_tree.getSegments(a, b);
+    if (profile == nullptr || profile->empty()) {
+        drive(step_dist, slopeMatrix[a][b] * step_dist);
+        return minutes;
+    }
+    double profile_length = 0.0;
+    for (const auto& s : *profile) profile_length += s.length;
+    double stretch = (profile_length > 0.0) ? step_dist / profile_length : 1.0;
+    for (const auto& s : *profile)
+        if (s.length > 0.0) drive(s.length * stretch, s.dz);
+    return minutes;
+}
+
 double Route::legMinutes(int from, int to, const vector<vector<int>>& distanceMatrix,
                          const vector<vector<double>>& slopeMatrix, const MST& spanning_tree) {
     vector<int> nodes = spanning_tree.getSteps(from, to);
     nodes.insert(nodes.begin(), from);
     nodes.push_back(to);
     double minutes = 0.0;
-    for (size_t k = 0; k + 1 < nodes.size(); k++) {
-        int a = nodes[k], b = nodes[k + 1];
-        int step_dist = distanceMatrix[a][b];
-        if (step_dist <= 0) continue;
-        double notional_speed = speedAndFactor(step_dist).first;
-        auto drive = [&](double length, double dz) {
-            double grade = std::clamp(dz / length, -MAX_GRADE, MAX_GRADE);
-            double speed = notional_speed * speedModifier(grade, 0.0, 0);
-            minutes += length / (speed * 1000.0 / 60.0);
-        };
-        const vector<EdgeSegment>* profile = spanning_tree.getSegments(a, b);
-        if (profile == nullptr || profile->empty()) {
-            drive(step_dist, slopeMatrix[a][b] * step_dist);
-            continue;
-        }
-        double profile_length = 0.0;
-        for (const auto& s : *profile) profile_length += s.length;
-        double stretch = (profile_length > 0.0) ? step_dist / profile_length : 1.0;
-        for (const auto& s : *profile)
-            if (s.length > 0.0) drive(s.length * stretch, s.dz);
-    }
+    for (size_t k = 0; k + 1 < nodes.size(); k++)
+        minutes += edgeMinutes(nodes[k], nodes[k + 1], distanceMatrix, slopeMatrix, spanning_tree);
     return minutes;
 }
 

@@ -57,6 +57,11 @@ class Paths:
         return self.processed_dir / "mst"
 
     @property
+    def network_dir(self):
+        """Road networks with more than the tree, e.g. a ring road (ring.py)"""
+        return self.processed_dir / "network"
+
+    @property
     def short_paths_dir(self):
         return self.processed_dir / "short_paths"
 

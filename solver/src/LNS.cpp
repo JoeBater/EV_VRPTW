@@ -36,7 +36,7 @@ LNS::LNS(Instance* instance, string plFile, string vdDir, unsigned seed)
     due = inst->getDueTimes();
     service = inst->getServiceTimes();
     demand = inst->getDemands();
-    D = inst->getDistanceMatrix();
+    D = inst->getNetworkDistance();   // metres along the path each leg takes, not straight-line
     T0 = inst->travelMinutes();
     horizon = std::max(1, due[0]);
     for (int i = 0; i < nSites; i++) {

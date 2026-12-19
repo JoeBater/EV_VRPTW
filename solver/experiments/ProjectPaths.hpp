@@ -26,11 +26,15 @@ namespace fs = std::filesystem;
 inline std::string& dataOverride()    { static std::string s; return s; }
 inline std::string& resultsOverride() { static std::string s; return s; }
 inline int& weatherYearSetting()       { static int y = 2024; return y; }
+inline bool& ringSetting()             { static bool r = false; return r; }
 
 inline void setDataRoot(const std::string& d)    { dataOverride() = d; }
 inline void setResultsRoot(const std::string& r) { resultsOverride() = r; }
 inline void setWeatherYear(int y)                { weatherYearSetting() = y; }
 inline int  weatherYear()                        { return weatherYearSetting(); }
+// main.cpp --network ring: the tree plus a ring road (dataprep --network ring)
+inline void setRing(bool on)                     { ringSetting() = on; }
+inline bool ring()                               { return ringSetting(); }
 
 inline fs::path resolveRoot(const std::string& override, const char* envVar, const char* fallback)
 {
@@ -54,6 +58,7 @@ inline std::string instanceFile(const std::string& city, int scale, const std::s
 // no such file, just the tree's edges (mst/; for large instances), which MST walks itself
 inline std::string shortPathsFile(const std::string& benchmark)
 {
+    if (ring()) return (dataRoot() / "processed" / "network" / (benchmark + "_ring.txt")).string();
     fs::path listed = dataRoot() / "processed" / "short_paths" / (benchmark + "_short_paths.txt");
     fs::path tree   = dataRoot() / "processed" / "mst" / (benchmark + "_mst.txt");
     return (fs::exists(listed) || !fs::exists(tree) ? listed : tree).string();
@@ -64,7 +69,7 @@ inline std::string shortPathsFile(const std::string& benchmark)
 inline std::string edgeProfileFile(const std::string& city, int scale, const std::string& benchmark)
 {
     std::string file = (dataRoot() / "processed" / "edge_profiles" /
-                        (city + "_" + std::to_string(scale) + "_" + benchmark + ".csv")).string();
+                        (city + "_" + std::to_string(scale) + "_" + benchmark + (ring() ? "_ring" : "") + ".csv")).string();
     if (!fs::exists(file)) {
         std::cerr << "no edge profile (using site-to-site slopes): " << file << "\n";
         return "";
@@ -93,6 +98,12 @@ inline bool inputsExist(const std::string& city, int scale, const std::string& b
 }
 
 // ---- outputs ----
+
+// solutions/flatland_<scale>, or flatland_<scale>_ring on the ring network
+inline std::string flatlandDir(int scale)
+{
+    return "solutions/flatland_" + std::to_string(scale) + (ring() ? "_ring" : "");
+}
 
 // results/<sub>/, created if needed, returned with a trailing separator
 inline std::string resultsDir(const fs::path& sub)

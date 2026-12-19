@@ -93,6 +93,8 @@ data/processed/plots/**
 !data/processed/short_paths/*.txt
 # MST edge lists: city-independent too, ~10 kB each
 !data/processed/mst/*.txt
+# Road networks beyond the tree (ring road, dataprep ring.py): city-independent, small
+!data/processed/network/*.txt
 !data/raw/solomon/*.csv
 # Solomon layouts with stores added (dataprep extend.py): small, and the source of every city file
 !data/raw/extended/*.csv

@@ -23,6 +23,16 @@ public:
     ~Instance();
 
     void readInstanceFile(string filename);
+
+    // How a van picks its path between two sites when the network has loops (a ring road):
+    // fastest (least minutes, no load, no rain, this city's grades) or shortest (metres).
+    // On a tree there is only one path either way.
+    inline static bool FASTEST_PATH = true;
+    static void setFastestPath(bool on) { FASTEST_PATH = on; }
+    // Re-choose every path on the current terrain (after flattenCity, paths are for flat roads)
+    void computePaths();
+    // Metres from i to j along the chosen network path, sites only (the search's distances)
+    const vector<vector<int>>& getNetworkDistance() const { return networkDistance; }
     
     int LATE_PENALTY = 1000;
     void setLatePenalty(int p) { LATE_PENALTY = p; }
@@ -130,6 +140,9 @@ private:
     int LOGGING = 1;
     
     vector<StoreData> instanceData;
+    vector<StoreData> junctionData;   // ring-road junctions: network nodes after the sites, never stops
+    vector<vector<int>> networkDistance;
+    void readJunctionFile(string filename);
     MST spanning_tree;
     vector<vector<int>> distanceMatrix; // distance matrix between customers
     vector<vector<double>> slopeMatrix; // distance matrix between customers

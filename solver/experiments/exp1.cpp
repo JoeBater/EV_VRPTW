@@ -37,7 +37,7 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
     for (const Benchmark& b : benchmarks()) {
         if (!only.empty() && std::find(only.begin(), only.end(), b.name) == only.end()) continue;
 
-        string solutionDir = paths::resultsDir("solutions/flatland_" + std::to_string(scale) + "/" + b.name);
+        string solutionDir = paths::resultsDir(paths::flatlandDir(scale) + "/" + b.name);
         string solutionFile = solutionDir + "route_log.txt";
         if (!std::filesystem::exists(solutionFile)) {
             cerr << "skipping " << b.name << ": no baseline at " << solutionFile << " (run exp0 first)" << endl;
@@ -104,7 +104,7 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
             Instance* instance = load(city);
             if (!terrain) instance->flattenCity();
             string cityDir = detailed
-                ? paths::resultsDir("solutions/flatland_" + std::to_string(scale) + "/" + b.name + "/" + city + variant + "_" + mode)
+                ? paths::resultsDir(paths::flatlandDir(scale) + "/" + b.name + "/" + city + variant + "_" + mode)
                 : "";
 
             if (!weather) {

@@ -5,7 +5,8 @@ import numpy as np
 # ============================================================
 
 def visualise_instance(city_name, benchmark, scale,
-                       coordinates, mst, edge_samples, png_path):
+                       coordinates, mst, edge_samples, png_path,
+                       arterial=(), n_sites=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -31,13 +32,20 @@ def visualise_instance(city_name, benchmark, scale,
 
     fig, ax = plt.subplots(figsize=(12, 12))
 
+    ring = {frozenset((u, v)) for u, v, _ in arterial}
     for u, v, _ in mst:
+        is_ring = frozenset((u, v)) in ring
         ax.plot([coordinates[u][0], coordinates[v][0]],
                 [coordinates[u][1], coordinates[v][1]],
-                color='blue', linewidth=1.5, alpha=0.4)
+                color='darkorange' if is_ring else 'blue',
+                linewidth=3.0 if is_ring else 1.5, alpha=0.7 if is_ring else 0.4)
 
-    ax.scatter(coordinates[:, 0], coordinates[:, 1],
+    n = n_sites or len(coordinates)
+    ax.scatter(coordinates[:n, 0], coordinates[:n, 1],
                color='black', s=60, zorder=5, label='Sites')
+    if n < len(coordinates):
+        ax.scatter(coordinates[n:, 0], coordinates[n:, 1], marker='D',
+                   color='darkorange', edgecolor='black', s=80, zorder=6, label='Ring junctions')
 
     xs = [s[0] for s in all_samples]
     ys = [s[1] for s in all_samples]
