@@ -1,3 +1,4 @@
+#include <cmath>
 #include "Route.hpp"
 
 Route::Route() {
@@ -884,9 +885,11 @@ double Route::computeAccelerationImpulse(double load, double target_speed_kmh) {
     return energy_kwh / FULL_BATTERY_KWH;
 }
 
+// Rain slows each stop in proportion to its length: 10% longer in moderate rain, 20% in heavy rain.
+// (A flat +5/+10 minutes doubled the 10-minute Solomon stops and made rain dominate lateness.)
 int Route::adjustedServiceTime(int base_minutes, double rainfall_mm_per_hr) {
-    if (rainfall_mm_per_hr > 8.0) return base_minutes + 10;
-    if (rainfall_mm_per_hr > 2.0) return base_minutes + 5;
+    if (rainfall_mm_per_hr > 8.0) return (int)std::lround(base_minutes * 1.2);
+    if (rainfall_mm_per_hr > 2.0) return (int)std::lround(base_minutes * 1.1);
     return base_minutes;
 }
 

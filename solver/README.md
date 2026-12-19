@@ -197,4 +197,5 @@ DEM is a surface model that includes buildings and trees):
 - **Parked**: HVAC draw, by temperature band, while waiting or serving.
 
 Speed comes from the edge length band (25/35/55 km/h), slowed by gradient, rain and load.
+Rain also lengthens each stop: 10% above 2 mm/h, 20% above 8 mm/h.
 The constants are in `include/Route.hpp`.
