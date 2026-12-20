@@ -41,7 +41,27 @@ solver/
   minute), lowest and mean final charge, `feasible` (nothing late, nothing depleted), and
   `below_reserve_routes` (routes whose charge drops below the battery reserve, `--reserve`). A
   `flatland` row re-simulates the baseline itself as the reference.
-- `exp2`: placeholder
+- `exp2`: **re-planning for terrain and weather**. For each benchmark and city, starting from the
+  flatland baseline with its fleet, re-plans under each model with the same extra iterations and
+  seed, then judges every plan under the city's terrain and real weather on all 365 days:
+  - `F0` the baseline itself; `F+` a control, flatland again for the same iterations (what extra
+    search alone changes);
+  - `T` the city's terrain, flatland weather;
+  - `W` flat terrain, and `TW` the city's terrain, each scored across the year's weather: the
+    search's cost is the weighted mean over K representative days (default 12: the 2 worst days of
+    the baseline in exp1c, plus the middle day of K-2 equal bands of the rest, weighted by size).
+  - Recovery: a model with fewer than 95% good days (no stop more than 5 min late, no van below
+    the battery reserve) re-plans with 1, 2, 3 more vans (`F0+1`, `TW+2`, ...).
+  - `--phase 2`: `TWm`, one TW plan per month on 4 of that month's days, judged on that month.
+    `--phase 3`: `PF`, a perfect forecast, one plan per representative day, judged on that day.
+
+  Writes `solutions/exp2_<scale>[_ring]/<benchmark>/<city>/`: `plan_<id>.txt`, `exp2_days.csv`
+  (the representative days), `exp2_eval.csv` (one row per plan and day: lateness, worst lateness,
+  stops over 5 min late, depleted and below-reserve routes, lowest charge, kWh, driver-minutes,
+  `feasible`, `good`) and `exp2_plans.csv` (one row per plan: vans, distance, solve seconds, good
+  days, and how it differs from F0: store pairs regrouped, stores moved van, arcs kept, load ×
+  climb). `python -m analysis.exp2_report` (from the repo root) summarises them, with the cost
+  model in `analysis/costs.py`.
 
 `main.cpp` picks which experiment to run. For now an experiment runs from its class constructor.
 The benchmarks, their fleets and the cities are listed in `experiments/Benchmarks.hpp`. Each
@@ -105,6 +125,8 @@ cmake --build build
 ./build/release/solver/ev_vrptw --network ring  # tree plus ring road (dataprep --network ring); results in flatland_<scale>_ring/
 ./build/release/solver/ev_vrptw --network ring --path shortest --ring-speed 40   # shortest paths; ring at 40 km/h (default fastest, 60)
 ./build/release/solver/ev_vrptw --reserve 0.3   # vans must keep 30% charge (default 20%)
+./build/release/solver/ev_vrptw --exp 2 --network ring --bench r204 --city Bath   # re-plan one benchmark in one city
+./build/release/solver/ev_vrptw --exp 2 --network ring --phase 2   # monthly plans (after phase 1)
 ./build/release/solver/ev_vrptw --help
 ```
 
@@ -159,7 +181,15 @@ committed; generate the others with `dataprep/`.
   where routes get long (a random start on r205 now ends elsewhere), and binds in earnest once routes
   are planned for terrain and weather (exp2).
 - [ ] Energy-minimising variant of the objective (an experiment of its own, not the default).
-- [ ] exp2: re-optimise per city; decide what it plans against (terrain only, or a design day).
+- [x] exp2 phase 1 (F+, T, W, TW, recovery), with the analysis in `analysis/`. Added 2026-12-20.
+- [ ] exp2 phases 2 (monthly plans) and 3 (perfect forecast) on the pilot; then all 48 benchmarks.
+- [ ] Agree the cost parameters in `analysis/costs.py` (placeholders).
+- [ ] P5 sensitivity (exp3): terrain profile vs one slope per edge, regen on/off, weather vs
+  reference, MST vs complete graph: which simplifications change the chosen plan, and at what
+  computation cost.
+- [ ] P6 model confidence: compare the Copernicus surface model with a bare-earth DEM (e.g. FABDEM),
+  check cumulative ascent against credible profiles; sweep energy parameters (mass, regen
+  efficiency, auxiliary draw, battery size).
 
 ## Search
 

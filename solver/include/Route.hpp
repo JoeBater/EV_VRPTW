@@ -112,6 +112,9 @@ class Route {
         static bool recordDetail() { return RECORD_DETAIL; }
         // speed multiplier for a load (1 empty, down to 0.8 from 80 units up)
         static double loadSpeedFactor(int load);
+        static double loadKg(int load) { return load * LOAD_KG_CONV; }
+        double batteryKWh() const { return FULL_BATTERY_KWH; }
+        int getDepotDepartureTime() const { return depot_departure_time; }
         static void setSocReserve(double fraction) { SOC_RESERVE = fraction; }
         static double socReserve() { return SOC_RESERVE; }
         static void setArterialSpeed(double kmh) { ARTERIAL_SPEED = kmh; }

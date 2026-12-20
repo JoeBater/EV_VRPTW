@@ -655,6 +655,66 @@ void Instance::simulate(Route& route) {
                                    vehicle_capacity, demands, temperatures, rainfall);
 }
 
+void Instance::simulate(Route& route, const DayWeather& weather) {
+    route.simulateRouteTimelineMST(distanceMatrix, slopeMatrix, spanning_tree, ready_times, due_times, service_times,
+                                   vehicle_capacity, demands, weather.temperatures, weather.rainfall);
+}
+
+DayWeather Instance::dayWeather(int month, int day) const {
+    DayWeather w;
+    w.month = month;
+    w.day = day;
+    w.temperatures.assign(24, 0.0);
+    w.rainfall.assign(24, 0.0);
+    for (const auto& entry : weatherData) {
+        if (entry.month == month && entry.day == day && entry.hour >= 0 && entry.hour < 24) {
+            w.temperatures[entry.hour] = entry.temp_C;
+            w.rainfall[entry.hour] = entry.rain_mm;
+        }
+    }
+    return w;
+}
+
+DayWeather Instance::currentWeather() const {
+    DayWeather w;
+    w.temperatures = temperatures;
+    w.rainfall = rainfall;
+    return w;
+}
+
+void Instance::setScenarios(const vector<DayWeather>& days, const vector<double>& weights) {
+    scenarios = days;
+    scenarioWeights = weights;
+    if (scenarioWeights.size() != scenarios.size()) scenarioWeights.assign(scenarios.size(), 1.0);
+    double total = 0.0;
+    for (double w : scenarioWeights) total += w;
+    for (double& w : scenarioWeights) w = total > 0.0 ? w / total : 1.0 / scenarios.size();
+}
+
+double Instance::legAscent(int a, int b) const {
+    vector<int> nodes = spanning_tree.getSteps(a, b);
+    nodes.insert(nodes.begin(), a);
+    nodes.push_back(b);
+    double climb = 0.0;
+    for (size_t k = 0; k + 1 < nodes.size(); k++) {
+        int u = nodes[k], v = nodes[k + 1];
+        const vector<EdgeSegment>* profile = spanning_tree.getSegments(u, v);
+        if (profile == nullptr || profile->empty()) {
+            climb += std::max(0.0, slopeMatrix[u][v] * distanceMatrix[u][v]);
+            continue;
+        }
+        for (const auto& s : *profile) climb += std::max(0.0, s.dz);
+    }
+    return climb;
+}
+
+void Instance::addEmptyRoutes(int k) {
+    for (int i = 0; i < k; i++) {
+        routes.push_back(Route());
+        routes.back().setRouteNumber(routes.size() - 1);
+    }
+}
+
 vector<vector<double>> Instance::travelMinutes() {
     int n = instanceData.size();
     vector<vector<double>> minutes(n, vector<double>(n, 0.0));

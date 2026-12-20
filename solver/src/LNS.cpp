@@ -67,6 +67,7 @@ int LNS::legTime(int a, int b, int load) const
 
 LNS::RouteCost LNS::evaluate(int r)
 {
+    if (!inst->getScenarios().empty()) return evaluateScenarios(r);
     Route& route = inst->getRoutes()[r];
     inst->simulate(route);
     RouteCost c;
@@ -78,6 +79,40 @@ LNS::RouteCost LNS::evaluate(int r)
     c.shortfall = std::max(0.0, Route::socReserve() - route.getMinSoC());
     c.cost = w_distance * c.distance + w_lateness * c.late + w_tardiness * c.tardiness + w_capacity * c.overload
            + reservePenalty(c.shortfall);
+    return c;
+}
+
+// Across several days (Instance::setScenarios): distance and overload are the same every day;
+// late stops, minutes late and the reserve penalty are weighted means over the days. used is
+// the worst day's, so the battery estimates stay on the safe side. The route is left simulated
+// on its worst day, so the removal operators see the stops that day makes late.
+LNS::RouteCost LNS::evaluateScenarios(int r)
+{
+    Route& route = inst->getRoutes()[r];
+    const vector<DayWeather>& days = inst->getScenarios();
+    const vector<double>& weights = inst->getScenarioWeights();
+    RouteCost c;
+    double late = 0.0, tardiness = 0.0, reserve = 0.0, worstPenalty = -1.0;
+    size_t worst = 0;
+    for (size_t k = 0; k < days.size(); k++) {
+        inst->simulate(route, days[k]);
+        int dayLate = route.getTotalLate(), dayTardiness = 0;
+        for (int minutes : route.getLatenessPerStop()) dayTardiness += minutes;
+        double shortfall = std::max(0.0, Route::socReserve() - route.getMinSoC());
+        double penalty = w_lateness * dayLate + w_tardiness * dayTardiness + reservePenalty(shortfall);
+        late += weights[k] * dayLate;
+        tardiness += weights[k] * dayTardiness;
+        reserve += weights[k] * reservePenalty(shortfall);
+        c.used = std::max(c.used, 1.0 - route.getMinSoC());
+        c.shortfall = std::max(c.shortfall, shortfall);
+        if (penalty > worstPenalty) { worstPenalty = penalty; worst = k; }
+    }
+    if (worst + 1 != days.size()) inst->simulate(route, days[worst]);
+    c.distance = (int)route.getDistance();
+    c.late = (int)std::lround(late);
+    c.tardiness = (int)std::lround(tardiness);
+    c.overload = std::max(0, route.getTotalLoad() - capacity);
+    c.cost = w_distance * c.distance + w_lateness * late + w_tardiness * tardiness + w_capacity * c.overload + reserve;
     return c;
 }
 
@@ -612,8 +647,14 @@ SolutionScore LNS::runLargeNeighbourSearch(int iterations)
         writeRoutes(bestDir + std::to_string(iterations) + ".txt", best);
     }
 
+    // check the tracked cost against a fresh simulation (across the days, with scenarios)
+    double scenarioTotal = 0.0;
+    size_t scenarioCount = inst->getScenarios().size();
+    if (scenarioCount > 0)
+        for (int r = 0; r < R; r++) scenarioTotal += evaluateScenarios(r).cost;
+
     Route::setRecordDetail(recordDetail);
-    inst->calculateRoutes();
+    inst->calculateRoutes();   // leaves every route simulated under the current weather
     if (!inst->checkAllStoresVisitedOnce()) cerr << "[LNS] the solution does not visit every store once" << endl;
 
     int distance = inst->getTotalDistance();
@@ -623,11 +664,13 @@ SolutionScore LNS::runLargeNeighbourSearch(int iterations)
     double total = w_distance * distance + w_lateness * late + w_tardiness * tardiness + w_capacity * overload;
     for (const Route& route : inst->getRoutes())
         total += reservePenalty(std::max(0.0, Route::socReserve() - route.getMinSoC()));
+    if (scenarioCount > 0) total = scenarioTotal;
     if (std::abs(total - polished) > 0.5)
         cerr << "[LNS] tracked cost " << polished << " differs from a fresh simulation's " << total << endl;
 
     std::sort(destroyOps.begin(), destroyOps.end(), [](auto& a, auto& b) { return a.weight > b.weight; });
     std::sort(repairOps.begin(), repairOps.end(), [](auto& a, auto& b) { return a.weight > b.weight; });
+    if (scenarioCount > 0) cout << "LNS (" << scenarioCount << " days): ";
     cout << "LNS: cost " << startCost << " -> " << bestCost << " (search) -> " << polished << " (polished); weights";
     for (const Operator& o : destroyOps) cout << " " << o.name << "=" << o.weight;
     for (const Operator& o : repairOps) cout << " " << o.name << "=" << o.weight;

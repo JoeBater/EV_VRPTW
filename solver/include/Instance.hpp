@@ -15,6 +15,12 @@
 
 using namespace std;
 
+// One day's hourly weather (24 values each), for simulating a plan on that day
+struct DayWeather {
+    int month = 0, day = 0;
+    vector<double> temperatures, rainfall;
+};
+
 class Instance
 {
 public:
@@ -134,6 +140,25 @@ public:
     
     bool checkAllStoresVisitedOnce();
     void calculateRoutes();
+
+    // --- planning across several days (exp2) ---
+    // The weather of one day of the year (quietly; getTodaysWeather also sets it as current)
+    DayWeather dayWeather(int month, int day) const;
+    // The current weather as a DayWeather (e.g. after flattenWeather), or set it
+    DayWeather currentWeather() const;
+    void setWeather(const DayWeather& w) { temperatures = w.temperatures; rainfall = w.rainfall; }
+    // Days the search scores each route on, with weights (normalised to sum to 1). With none
+    // set, the search uses the current weather only, as before.
+    void setScenarios(const vector<DayWeather>& days, const vector<double>& weights);
+    void clearScenarios() { scenarios.clear(); scenarioWeights.clear(); }
+    const vector<DayWeather>& getScenarios() const { return scenarios; }
+    const vector<double>& getScenarioWeights() const { return scenarioWeights; }
+    // Simulate one route under the current weather, or under the given day's
+    void simulate(Route& route, const DayWeather& weather);
+    // Metres climbed (positive dz only) along the path from a to b
+    double legAscent(int a, int b) const;
+    // Offer k more vehicles: empty routes the search may use
+    void addEmptyRoutes(int k);
     
 private:
     
@@ -178,6 +203,8 @@ private:
     vector<WeatherData> weatherData; // weather data for the city
     vector<double> temperatures;
     vector<double> rainfall;
+    vector<DayWeather> scenarios;
+    vector<double> scenarioWeights;
     
     int adaptiveScoreTrend(vector<int> scores);
     

@@ -20,7 +20,9 @@ using namespace std;
 // result is never worse than the start. Operators are picked by adaptive weights. The best
 // solution is finally polished route by route (2-opt and or-opt, exact cost).
 //
-// Cost = distance (m) + 10,000 per late stop + 100 per minute late + 10,000 per unit over capacity.
+// Cost = distance (m) + 10,000 per late stop + 100 per minute late + 10,000 per unit over capacity
+// + 10,000 per route below the battery reserve and 100 per percentage point below it. With
+// scenarios (Instance::setScenarios), the lateness and reserve terms are weighted means over days.
 class LNS
 {
 public:
@@ -101,6 +103,7 @@ private:
     vector<int>& seq(int r) { return inst->getRoutes()[r].getRoute(); }
     int legTime(int a, int b, int load) const;
     RouteCost evaluate(int r);
+    RouteCost evaluateScenarios(int r);
     void buildSchedule(int r);
     void touch(int r);
     void locate();

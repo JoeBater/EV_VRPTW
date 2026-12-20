@@ -105,6 +105,12 @@ inline std::string flatlandDir(int scale)
     return "solutions/flatland_" + std::to_string(scale) + (ring() ? "_ring" : "");
 }
 
+// solutions/exp2_<scale>, or exp2_<scale>_ring on the ring network
+inline std::string exp2Dir(int scale)
+{
+    return "solutions/exp2_" + std::to_string(scale) + (ring() ? "_ring" : "");
+}
+
 // results/<sub>/, created if needed, returned with a trailing separator
 inline std::string resultsDir(const fs::path& sub)
 {
