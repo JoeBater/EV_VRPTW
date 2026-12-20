@@ -121,6 +121,8 @@ public:
         return routes[routeIndex].getEarlinessPerStop();
     }
     int getTotalOverload();
+    // routes whose charge drops below Route::socReserve() at some minute of the last simulation
+    int getRoutesBelowReserve() const;
     
     void readRoutesFromFile(string filename);
     void writeRoutesToFile(string filename);

@@ -30,6 +30,7 @@ Route::Route(const Route& other)
       max_loading(other.max_loading),
       soc_summary(other.soc_summary),
       soc_detail(other.soc_detail),
+      min_soc(other.min_soc),
       CAPACITY(other.CAPACITY),
       depart_depot_time(other.depart_depot_time),
       return_to_depot_time(other.return_to_depot_time) {} // copy constructor
@@ -55,6 +56,7 @@ Route& Route::operator=(const Route& other) {
     max_loading = other.max_loading;
     soc_summary = other.soc_summary;
     soc_detail = other.soc_detail;
+    min_soc = other.min_soc;
     CAPACITY = other.CAPACITY;
     depart_depot_time = other.depart_depot_time;
     return_to_depot_time = other.return_to_depot_time;
@@ -158,6 +160,7 @@ void Route::simulateRouteTimelineMST(const vector<vector<int>>& distanceMatrix,
         loadings.clear();
         soc_summary = {1.0};
         soc_detail.clear();
+        min_soc = 1.0;
         total_late = 0;
         max_loading = 0;
         is_feasible = 1;
@@ -179,6 +182,7 @@ void Route::simulateRouteTimelineMST(const vector<vector<int>>& distanceMatrix,
     
     // SoC
     double cumulative_soc = 1.0;  // initial SOC
+    min_soc = 1.0;
     soc_summary = std::vector<double>(r.size() + 1, 0.0);
     soc_detail.clear();
     
@@ -316,6 +320,7 @@ void Route::simulateRouteTimelineMST(const vector<vector<int>>& distanceMatrix,
             minute_regen = std::min(minute_regen, std::max(0.0, 1.0 - (cumulative_soc - minute_used)));
             double net = minute_used - minute_regen;
             cumulative_soc -= net;
+            min_soc = std::min(min_soc, cumulative_soc);
             leg_result.soc_used += net;
             leg_result.soc_regen += minute_regen;
 
@@ -353,6 +358,7 @@ void Route::simulateRouteTimelineMST(const vector<vector<int>>& distanceMatrix,
             //cerr << "current_minute " << current_minute << " hr " << hr << " site_id " << site_id << " arrival time " << arrival_times[site_idx] << " service time " << extended_service << endl;
             double soc_used = hvacDrawKW(temperatures[hr]) / 60.0 / FULL_BATTERY_KWH;
             cumulative_soc -= soc_used;
+            min_soc = std::min(min_soc, cumulative_soc);
             parasitic_soc_used += soc_used;
 
                         if (!RECORD_DETAIL) {
@@ -388,6 +394,7 @@ void Route::simulateRouteTimelineMST(const vector<vector<int>>& distanceMatrix,
         
         int m = depot_departure_time;
         cumulative_soc = 1.0;
+        min_soc = 1.0;
         soc_detail.clear();
         
         // pre-load the soc-detail in case of any delayed departures

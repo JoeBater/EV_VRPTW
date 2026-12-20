@@ -11,7 +11,7 @@
 
 static void usage()
 {
-    std::cout << "usage: ev_vrptw [--exp 0|0a|1|1a|1b|1c] [--bench NAME]... [--iterations N] [--random-start] [--detailed] [--year YYYY] [--start-hour H] [--no-regen] [--network mst|ring] [--path fastest|shortest] [--ring-speed KMH] [--data DIR] [--results DIR]\n"
+    std::cout << "usage: ev_vrptw [--exp 0|0a|1|1a|1b|1c] [--bench NAME]... [--iterations N] [--random-start] [--detailed] [--year YYYY] [--start-hour H] [--no-regen] [--network mst|ring] [--path fastest|shortest] [--ring-speed KMH] [--reserve FRACTION] [--data DIR] [--results DIR]\n"
               << "  --exp        0 = solve the flatland baselines on the MST (default); 0a = on the complete graph;\n"
               << "               re-simulate the MST baselines in every city with\n"
               << "               1a = terrain only, 1b = weather only (every day), 1c = both; 1 = all three\n"
@@ -24,6 +24,8 @@ static void usage()
               << "  --network    mst = the tree (default); ring = the tree plus a ring road (results in flatland_<scale>_ring)\n"
               << "  --path       with loops, a van takes the fastest path (default) or the shortest\n"
               << "  --ring-speed km/h on the ring road and its links (default " << Route::arterialSpeed() << ")\n"
+              << "  --reserve  battery charge a van must keep, as a fraction (default " << Route::socReserve() << ");\n"
+              << "               the search penalises routes below it, exp1 counts them\n"
               << "  --year     weather year (default " << paths::weatherYear() << ")\n"
               << "  --data     data root    (default " << paths::dataRoot().string() << ")\n"
               << "  --results  results root (default " << paths::resultsRoot().string() << ")\n";
@@ -41,7 +43,7 @@ int main(int argc, char* argv[])
         std::string arg = argv[i];
         if ((arg == "--data" || arg == "--results" || arg == "--exp" || arg == "--year" || arg == "--start-hour" ||
              arg == "--bench" || arg == "--iterations" || arg == "--network" || arg == "--path" ||
-             arg == "--ring-speed") && i + 1 < argc) {
+             arg == "--ring-speed" || arg == "--reserve") && i + 1 < argc) {
             std::string value = argv[++i];
             if (arg == "--data")    paths::setDataRoot(value);
             if (arg == "--results") paths::setResultsRoot(value);
@@ -59,6 +61,7 @@ int main(int argc, char* argv[])
                 Instance::setFastestPath(value == "fastest");
             }
             if (arg == "--ring-speed") Route::setArterialSpeed(std::stod(value));
+            if (arg == "--reserve") Route::setSocReserve(std::stod(value));
         } else if (arg == "--random-start") {
             randomStart = true;
         } else if (arg == "--detailed") {

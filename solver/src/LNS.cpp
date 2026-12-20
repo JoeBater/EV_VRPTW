@@ -74,8 +74,28 @@ LNS::RouteCost LNS::evaluate(int r)
     c.late = route.getTotalLate();
     for (int minutes : route.getLatenessPerStop()) c.tardiness += minutes;
     c.overload = std::max(0, route.getTotalLoad() - capacity);
-    c.cost = w_distance * c.distance + w_lateness * c.late + w_tardiness * c.tardiness + w_capacity * c.overload;
+    c.used = 1.0 - route.getMinSoC();
+    c.shortfall = std::max(0.0, Route::socReserve() - route.getMinSoC());
+    c.cost = w_distance * c.distance + w_lateness * c.late + w_tardiness * c.tardiness + w_capacity * c.overload
+           + reservePenalty(c.shortfall);
     return c;
+}
+
+double LNS::reservePenalty(double shortfall) const
+{
+    return shortfall > 1e-12 ? w_reserve + w_shortfall * 100.0 * shortfall : 0.0;
+}
+
+// Charge per metre on route r as last simulated (its terrain, weather and load), or the
+// solution's average for a route with no distance yet
+double LNS::rate(int r) const
+{
+    return cost[r].distance > 0 ? cost[r].used / cost[r].distance : averageRate;
+}
+
+double LNS::reserveEstimate(double used) const
+{
+    return reservePenalty(used - (1.0 - Route::socReserve()));
 }
 
 void LNS::buildSchedule(int r)
@@ -90,7 +110,9 @@ void LNS::buildSchedule(int r)
     h.load = 0;
     for (int c : s) h.load += demand[c];
     h.latest[m] = due[0];
+    h.metres = 0.0;
     if (m == 0) return;
+    for (int k = 0; k <= m; k++) h.metres += D[k == 0 ? 0 : s[k - 1]][k == m ? 0 : s[k]];
 
     // as in Route: the leg into stop k carries everything not yet delivered
     h.legLoad[0] = h.load;
@@ -134,11 +156,12 @@ double LNS::insertionCost(int c, int r, int p)
 
     double detour = D[prev][c] + D[c][next] - D[prev][next];
     int overload = std::max(0, h.load + demand[c] - capacity) - std::max(0, h.load - capacity);
-    return w_distance * detour + penalty + w_capacity * overload;
+    double battery = reserveEstimate(rate(r) * (h.metres + detour));
+    return w_distance * detour + penalty + w_capacity * overload + battery;
 }
 
 // Estimated cost of a whole route, without capacity (which the order doesn't change)
-double LNS::estimateCost(const vector<int>& s) const
+double LNS::estimateCost(const vector<int>& s, double rate) const
 {
     if (s.empty()) return 0.0;
     int load = 0;
@@ -156,7 +179,7 @@ double LNS::estimateCost(const vector<int>& s) const
     t += legTime(prev, 0, 0);
     distance += D[prev][0];
     if (t > due[0]) penalty += w_lateness + w_tardiness * (t - due[0]);
-    return w_distance * distance + penalty;
+    return w_distance * distance + penalty + reserveEstimate(rate * distance);
 }
 
 void LNS::touch(int r)
@@ -416,14 +439,14 @@ void LNS::polishRoute(int r)
         vector<int> s = seq(r);
         int m = s.size();
         if (m < 2) return;
-        double base = estimateCost(s);
+        double base = estimateCost(s, rate(r));
         bool improved = false;
 
         for (int i = 0; i < m - 1 && !improved; i++)
             for (int j = i + 1; j < m && !improved; j++) {
                 vector<int> candidate = s;
                 std::reverse(candidate.begin() + i, candidate.begin() + j + 1);
-                if (estimateCost(candidate) < base - 1e-9 && tryRoute(r, candidate)) improved = true;
+                if (estimateCost(candidate, rate(r)) < base - 1e-9 && tryRoute(r, candidate)) improved = true;
             }
 
         for (int len = 1; len <= 3 && !improved; len++)
@@ -434,7 +457,7 @@ void LNS::polishRoute(int r)
                     if (p == i) continue;
                     vector<int> candidate = rest;
                     candidate.insert(candidate.begin() + p, s.begin() + i, s.begin() + i + len);
-                    if (estimateCost(candidate) < base - 1e-9 && tryRoute(r, candidate)) improved = true;
+                    if (estimateCost(candidate, rate(r)) < base - 1e-9 && tryRoute(r, candidate)) improved = true;
                 }
             }
 
@@ -490,6 +513,9 @@ SolutionScore LNS::runLargeNeighbourSearch(int iterations)
         currentCost += cost[r].cost;
         startDistance += cost[r].distance;
     }
+    double usedSum = 0.0;
+    for (int r = 0; r < R; r++) usedSum += cost[r].used;
+    averageRate = startDistance > 0 ? usedSum / startDistance : 0.0;
     saveBest();
     bestCost = currentCost;
     double startCost = currentCost;
@@ -595,6 +621,8 @@ SolutionScore LNS::runLargeNeighbourSearch(int iterations)
     int tardiness = inst->getTotalTardiness();
     int overload = inst->getTotalOverload();
     double total = w_distance * distance + w_lateness * late + w_tardiness * tardiness + w_capacity * overload;
+    for (const Route& route : inst->getRoutes())
+        total += reservePenalty(std::max(0.0, Route::socReserve() - route.getMinSoC()));
     if (std::abs(total - polished) > 0.5)
         cerr << "[LNS] tracked cost " << polished << " differs from a fresh simulation's " << total << endl;
 

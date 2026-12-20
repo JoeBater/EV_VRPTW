@@ -161,7 +161,7 @@ exp0::exp0(const std::vector<std::string>& only, int iterations, bool completeGr
         }
 
         // Start from the published (or Solomon best-known) fleet and add vehicles until the
-        // flatland solution is clean (no late stops, no overload). Matching Solomon's optimum
+        // flatland solution is clean (no late stops, no overload, no van below the battery reserve). Matching Solomon's optimum
         // is not the aim; a clean baseline is, since exp1 measures what terrain and weather do to it.
         for (int vehicles = firstFleet; vehicles <= lastFleet; vehicles += fleetStep) {
             Instance* instance = load(b, vehicles);
@@ -187,7 +187,8 @@ exp0::exp0(const std::vector<std::string>& only, int iterations, bool completeGr
             double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
             instance->calculateRoutes();
-            bool clean = instance->getTotalLate() == 0 && instance->getTotalOverload() == 0;
+            bool clean = instance->getTotalLate() == 0 && instance->getTotalOverload() == 0
+                      && instance->getRoutesBelowReserve() == 0;
             int used = 0;
             for (Route& r : instance->getRoutes()) used += r.size() > 0;
             bool last = vehicles + fleetStep > lastFleet;

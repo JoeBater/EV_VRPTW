@@ -431,6 +431,13 @@ int Instance::getTotalOverload() {
     return total_overload;
 }
 
+int Instance::getRoutesBelowReserve() const {
+    int below = 0;
+    for (const Route& route : routes)
+        if (route.getMinSoC() < Route::socReserve()) below++;
+    return below;
+}
+
 void Instance::displayInstanceData() {
     if (VERBOSE) {
         std::cout << "Instance Data " << instanceData.size() << " rows" << endl;

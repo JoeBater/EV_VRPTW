@@ -38,7 +38,8 @@ solver/
   - `1c` terrain and weather, every day of the year
 
   Each writes one row per city and day: lateness, depleted routes (charge below 0 at any
-  minute), lowest and mean final charge, and `feasible` (nothing late, nothing depleted). A
+  minute), lowest and mean final charge, `feasible` (nothing late, nothing depleted), and
+  `below_reserve_routes` (routes whose charge drops below the battery reserve, `--reserve`). A
   `flatland` row re-simulates the baseline itself as the reference.
 - `exp2`: placeholder
 
@@ -48,7 +49,7 @@ benchmark is solved with Solomon's capacity (200, or 1000 for r2/rc2), offering 
 vehicle count. The fleet is an upper bound: the LNS can leave vehicles at the depot, and the
 summary's `vehicles` column counts the routes used. Travel here is far faster than Solomon's one
 unit per minute, so the windows are loose and fewer vehicles often suffice (r101: 8, not 19). If the
-flatland solution has late stops or overload, exp0 offers another vehicle and solves again (up to 5
+flatland solution has late stops, overload or a van below the battery reserve, exp0 offers another vehicle and solves again (up to 5
 extra), so every baseline is clean. Matching Solomon's optimum is not the aim.
 
 exp0 and exp0a warm-start from the published solutions in `results/solomon_solutions/<benchmark>.txt`
@@ -103,6 +104,7 @@ cmake --build build
 ./build/release/solver/ev_vrptw --exp 0 --start-hour 8   # minute 0 = 08:00 for the weather (default midnight); logs go to <City>_start08/
 ./build/release/solver/ev_vrptw --network ring  # tree plus ring road (dataprep --network ring); results in flatland_<scale>_ring/
 ./build/release/solver/ev_vrptw --network ring --path shortest --ring-speed 40   # shortest paths; ring at 40 km/h (default fastest, 60)
+./build/release/solver/ev_vrptw --reserve 0.3   # vans must keep 30% charge (default 20%)
 ./build/release/solver/ev_vrptw --help
 ```
 
@@ -149,7 +151,15 @@ committed; generate the others with `dataprep/`.
   (2–3.5× longer). It now uses metres along each leg's network path. Fixed on 2026-12-19 (ring-road
   branch); from a random start at 20,000 iterations r101 went 83.7 → 80.1 km, r205 91.6 → 88.0 km,
   so the MST baselines should be re-solved.
-- [ ] Ring road: solve exp0 on `--network ring` for every benchmark (dataprep `--network ring` first), then exp1.
+- [x] Ring road: solve exp0 on `--network ring` for every benchmark (dataprep `--network ring` first), then exp1.
+- [x] **Battery reserve in the search.** The objective ignored charge, so the LNS could not steer away
+  from vans running low. It now penalises any route whose charge drops below a reserve (20%,
+  `--reserve`), and exp0 counts such a plan as not clean. Added 2026-12-20. No flatland baseline uses
+  more than ~55% of the battery, so the existing baselines satisfy it; the reserve shapes the search
+  where routes get long (a random start on r205 now ends elsewhere), and binds in earnest once routes
+  are planned for terrain and weather (exp2).
+- [ ] Energy-minimising variant of the objective (an experiment of its own, not the default).
+- [ ] exp2: re-optimise per city; decide what it plans against (terrain only, or a design day).
 
 ## Search
 
@@ -164,10 +174,14 @@ committed; generate the others with `dataprep/`.
 2. **Repair**: reinserts them by greedy, regret-2 or regret-3 insertion, each with or without noise.
    Positions are costed with an *estimate*: metres and travel minutes along each leg's network path
    (not straight-line), with no rain, slowed by
-   the load as in `Route`, and the slack each route has before its windows. It respects capacity and
-   time windows through the cost.
+   the load as in `Route`, and the slack each route has before its windows. It respects capacity,
+   time windows and the battery reserve through the cost; charge is estimated from the extra metres
+   at the rate (charge per metre) the route used in its last full simulation.
 3. **Evaluate**: only the routes that changed are re-simulated, in full, without the per-minute log.
-   That exact cost (distance, late stops, minutes late, overload) decides.
+   That exact cost decides: distance, plus 10,000 per late stop and 100 per minute late, 10,000 per
+   unit over capacity, and 10,000 per route whose charge drops below the **battery reserve** (20%,
+   `--reserve`) plus 100 per percentage point below it. The reserve is a near-hard constraint, as a
+   fleet keeps charge in hand for detours and weather; energy itself is not minimised.
 4. **Accept** by simulated annealing (a 5% worse solution starts at a 50% chance, cooling to 0.2% of
    that); the best solution seen is kept.
 
