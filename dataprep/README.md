@@ -33,6 +33,7 @@ Plus, once per **benchmark**:
 | Edge profiles | `data/processed/edge_profiles/<City>_<scale>_<benchmark>.csv` | solver (`MST`) | sample cities |
 | Edge samples | `data/processed/edge_samples/<City>_<scale>_<benchmark>_edge_samples.json` | analysis | no |
 | MST plot | `data/processed/plots/<City>_<scale>_<benchmark>_mst.png` | you | no |
+| Ring plot (`--network ring`) | `data/processed/plots/<City>_<scale>_<benchmark>_ring.png`: the tree plus the ring road and junctions | you | no |
 | DEM cache | `data/dem/<City>/` | pipeline | no |
 
 Instance columns: `id,x,y,demand,ready_time,due_time,service_time,scaled_x,scaled_y,lat,lon,elevation`.
@@ -63,7 +64,8 @@ ev-vrptw-dataprep --cities Bath Cambridge
 ```
 
 Options: `--cities`, `--benchmarks`, `--scales` (km, default 5), `--plots none|first|all`
-(default `first`), `--diagnose` (DEM sanity check on the first instance), and `--data-dir`
+(default `first`: one image per run; `all` draws every instance), `--network mst|ring` (default
+`mst`; see [Ring road](#ring-road)), `--diagnose` (DEM sanity check on the first instance), and `--data-dir`
 (or the `$EV_VRPTW_DATA` environment variable) to use a data root outside the repo.
 
 Two sample cities with all 16 benchmarks take about 10 seconds once the DEMs are cached.
