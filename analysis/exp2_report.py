@@ -40,6 +40,27 @@ def load(root: Path):
     return e, pd.concat(plans, ignore_index=True)
 
 
+def load_phase(root: Path, suffix: str):
+    """Phase 2/3 rows (exp2_eval_<suffix>.csv), or None if that phase has not been run."""
+    files = sorted(root.glob(f"*/*/exp2_eval_{suffix}.csv"))
+    if not files:
+        return None
+    e = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    e["season"] = e["month"].map(SEASONS)
+    e["late_band"] = pd.cut(e["worst_late_min"], [-1, 0, 5, 30, np.inf],
+                            labels=["on time", "1-5 min", "5-30 min", ">30 min"])
+    return e
+
+
+def scenario_days(root: Path) -> pd.DataFrame:
+    rows = []
+    for f in sorted(root.glob("*/*/exp2_days.csv")):
+        d = pd.read_csv(f)
+        d["benchmark"], d["city"] = f.parent.parent.name, f.parent.name
+        rows.append(d)
+    return pd.concat(rows, ignore_index=True)
+
+
 def failure_shares(g: pd.DataFrame) -> pd.Series:
     return pd.Series({
         "good_share": g["good"].mean(),
@@ -139,6 +160,53 @@ def main(argv=None):
             rows.append(row)
     costs = pd.DataFrame(rows)
     costs.to_csv(out / "costs.csv", index=False)
+
+    # phase 2: monthly plans against the year-long TW
+    monthly = load_phase(root, "monthly")
+    if monthly is not None:
+        monthly = day_costs(monthly)
+        monthly["plan"] = "TWm"
+        both = pd.concat([e[e["plan"].isin(["F0", "TW"])], monthly], ignore_index=True)
+        m = both.groupby(["benchmark", "plan"]).apply(failure_shares, include_groups=False).join(
+            both.groupby(["benchmark", "plan"]).agg(
+                routes=("routes", "mean"), distance_km=("distance_m", lambda s: s.mean() / 1000),
+                kwh_median=("kwh", "median"), gbp_per_day=("cost_total", "mean")))
+        m["gbp_per_delivery"] = [cost_per_delivery(g, stores[b])
+                                 for (b, _), g in both.groupby(["benchmark", "plan"])]
+        m.to_csv(out / "monthly.csv")
+        print("Phase 2, monthly plans (TWm) against F0 and TW:")
+        print(m.round(3).to_string(), "\n")
+
+    # phase 3: perfect forecast against every plan on the same scenario days
+    pf = load_phase(root, "pf")
+    if pf is not None:
+        pf = day_costs(pf)
+        pf["plan"] = "PF"
+        key = ["benchmark", "city", "month", "day"]
+        days = scenario_days(root)
+        others = [e]
+        if monthly is not None:
+            others.append(monthly)
+        same = pd.concat(others, ignore_index=True).merge(pf[key].drop_duplicates(), on=key)
+        same = same[same["plan"].isin(BASE_MODELS + ["TWm"])]
+        f = pd.concat([same, pf], ignore_index=True).merge(days, on=key, how="left")
+
+        def summary(g):
+            w = g["weight_days"]
+            return pd.Series({
+                "days": len(g),
+                "good_share": g["good"].mean(),
+                "good_share_weighted": np.average(g["good"], weights=w),
+                "worst_late_mean": g["worst_late_min"].mean(),
+                "below_reserve": (g["below_reserve_routes"] > 0).mean(),
+                "routes": g["routes"].mean(),
+                "distance_km": g["distance_m"].mean() / 1000,
+                "gbp_per_day_weighted": np.average(g["cost_total"], weights=w),
+            })
+        fc = f.groupby(["benchmark", "plan"]).apply(summary, include_groups=False)
+        fc.to_csv(out / "forecast.csv")
+        print("Phase 3, perfect forecast (PF) against the other plans on the same scenario days:")
+        print(fc.round(3).to_string(), "\n")
 
     pd.set_option("display.width", 200)
     pd.set_option("display.max_columns", 20)
