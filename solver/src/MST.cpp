@@ -1,6 +1,8 @@
 #include "MST.hpp"
 
 #include <algorithm>
+#include <limits>
+#include <queue>
 
 MST::MST()
 {
@@ -18,9 +20,7 @@ MST::MST(string filename)
 //                         would take ~400 MB
 void MST::readSpanningTree(string filename)
 {
-    steps.clear();
-    parent.clear();
-    depth.clear();
+    clear();
     std::vector<std::pair<int, int>> edges;
 
     std::ifstream file(filename);
@@ -35,6 +35,26 @@ void MST::readSpanningTree(string filename)
         if (line.empty() || line[0] == '#') continue;
 
         //std::cout << line << endl;
+
+        // network format: junctions and classed edges
+        if (line[0] == 'J' || line[0] == 'E') {
+            std::istringstream row(line.substr(1));
+            if (line[0] == 'J') {
+                int id; double x, y;
+                if (row >> id >> x >> y) junctions.push_back(id);
+                else std::cerr << "Malformed line: " << line << std::endl;
+            } else {
+                int u, v; std::string kind;
+                if (row >> u >> v >> kind) {
+                    bool art = (kind == "arterial");
+                    network_edges.push_back({u, v, art});
+                    arterial[{u, v}] = art;
+                    arterial[{v, u}] = art;
+                    node_count = std::max(node_count, std::max(u, v) + 1);
+                } else std::cerr << "Malformed line: " << line << std::endl;
+            }
+            continue;
+        }
 
         // Split line at colon
         size_t colon_pos = line.find(":");
@@ -104,6 +124,57 @@ void MST::clear() {
     parent.clear();
     depth.clear();
     profiles.clear();
+    network_edges.clear();
+    junctions.clear();
+    next_hop.clear();
+    arterial.clear();
+    node_count = 0;
+}
+
+bool MST::isArterial(int from, int to) const
+{
+    auto it = arterial.find({from, to});
+    return it != arterial.end() && it->second;
+}
+
+// Dijkstra toward each target over reversed edges, so next_hop[a][t] is the first step of the
+// best path a -> t when weights differ by direction (uphill is slower than downhill).
+void MST::setPaths(const std::vector<std::vector<double>>& w)
+{
+    int n = node_count;
+    std::vector<std::vector<int>> into(n);   // into[b]: every a with an edge a -> b
+    for (const Edge& e : network_edges) {
+        into[e.v].push_back(e.u);
+        into[e.u].push_back(e.v);
+    }
+    next_hop.assign(n, std::vector<int>(n, -1));
+    const double INF = std::numeric_limits<double>::infinity();
+    using Item = std::pair<double, int>;
+    for (int t = 0; t < n; t++) {
+        std::vector<double> cost(n, INF);   // cost[a]: best a -> t
+        std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
+        cost[t] = 0.0;
+        queue.push({0.0, t});
+        while (!queue.empty()) {
+            auto [c, b] = queue.top();
+            queue.pop();
+            if (c > cost[b]) continue;
+            for (int a : into[b]) {
+                double step = w[a][b];
+                if (step < 0) continue;
+                // strict improvement only: re-pointing on a tie can loop over zero-length
+                // edges (stores at the same spot). The search order is fixed, so paths repeat.
+                if (c + step < cost[a] - 1e-9) {
+                    cost[a] = c + step;
+                    next_hop[a][t] = b;
+                    queue.push({cost[a], a});
+                }
+            }
+        }
+        for (int a = 0; a < n; a++)
+            if (a != t && next_hop[a][t] < 0)
+                std::cerr << "Warning: no path " << a << " -> " << t << std::endl;
+    }
 }
 
 void MST::setName(string n) {
@@ -119,6 +190,17 @@ std::vector<int> MST::getSteps(int ss, int ff) const {
     auto it = steps.find({ss, ff});
     if (it != steps.end()) {
         return it->second;
+    }
+
+    // network format: follow the next hops, leaving out both ends
+    if (!next_hop.empty()) {
+        std::vector<int> path;
+        int a = ss;
+        while (a != ff && a >= 0 && (int)path.size() <= node_count) {
+            a = next_hop[a][ff];
+            if (a != ff && a >= 0) path.push_back(a);
+        }
+        return path;
     }
 
     // tree format: climb from both ends to their lowest common ancestor

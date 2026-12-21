@@ -37,7 +37,7 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
     for (const Benchmark& b : benchmarks()) {
         if (!only.empty() && std::find(only.begin(), only.end(), b.name) == only.end()) continue;
 
-        string solutionDir = paths::resultsDir("solutions/flatland_" + std::to_string(scale) + "/" + b.name);
+        string solutionDir = paths::resultsDir(paths::flatlandDir(scale) + "/" + b.name);
         string solutionFile = solutionDir + "route_log.txt";
         if (!std::filesystem::exists(solutionFile)) {
             cerr << "skipping " << b.name << ": no baseline at " << solutionFile << " (run exp0 first)" << endl;
@@ -46,10 +46,10 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
 
         std::ofstream out(solutionDir + "exp" + mode + variant + ".csv");
         out << "benchmark,mode,city,month,day,routes,distance_m,late_stops,tardiness_min,"
-               "depleted_routes,min_soc,mean_final_soc,max_soc_used,feasible\n";
+               "depleted_routes,min_soc,mean_final_soc,max_soc_used,feasible,below_reserve_routes\n";
 
         auto record = [&](Instance& instance, const string& city, int month, int day) {
-            int routes = 0, depleted = 0;
+            int routes = 0, depleted = 0, belowReserve = 0;
             double minSoc = 1.0, sumFinal = 0.0, maxUsed = 0.0;
             for (const Route& r : instance.getRoutes()) {
                 vector<SoCEntry> detail = r.getSoCDetail();
@@ -59,6 +59,7 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
                 double final = detail.back().cumulative_soc;
                 routes++;
                 if (routeMin < 0.0) depleted++;
+                if (routeMin < Route::socReserve()) belowReserve++;
                 minSoc = std::min(minSoc, routeMin);
                 sumFinal += final;
                 maxUsed = std::max(maxUsed, 1.0 - final);
@@ -68,7 +69,7 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
                 << routes << "," << instance.getTotalDistance() << "," << late << ","
                 << instance.getTotalTardiness() << "," << depleted << "," << minSoc << ","
                 << (routes ? sumFinal / routes : 0.0) << "," << maxUsed << ","
-                << (late == 0 && depleted == 0 ? 1 : 0) << "\n";
+                << (late == 0 && depleted == 0 ? 1 : 0) << "," << belowReserve << "\n";
         };
 
         auto load = [&](const string& city) {
@@ -104,7 +105,7 @@ exp1::exp1(const std::string& mode, const std::vector<std::string>& only, bool d
             Instance* instance = load(city);
             if (!terrain) instance->flattenCity();
             string cityDir = detailed
-                ? paths::resultsDir("solutions/flatland_" + std::to_string(scale) + "/" + b.name + "/" + city + variant + "_" + mode)
+                ? paths::resultsDir(paths::flatlandDir(scale) + "/" + b.name + "/" + city + variant + "_" + mode)
                 : "";
 
             if (!weather) {

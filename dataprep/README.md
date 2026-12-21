@@ -33,6 +33,7 @@ Plus, once per **benchmark**:
 | Edge profiles | `data/processed/edge_profiles/<City>_<scale>_<benchmark>.csv` | solver (`MST`) | sample cities |
 | Edge samples | `data/processed/edge_samples/<City>_<scale>_<benchmark>_edge_samples.json` | analysis | no |
 | MST plot | `data/processed/plots/<City>_<scale>_<benchmark>_mst.png` | you | no |
+| Ring plot (`--network ring`) | `data/processed/plots/<City>_<scale>_<benchmark>_ring.png`: the tree plus the ring road and junctions | you | no |
 | DEM cache | `data/dem/<City>/` | pipeline | no |
 
 Instance columns: `id,x,y,demand,ready_time,due_time,service_time,scaled_x,scaled_y,lat,lon,elevation`.
@@ -63,7 +64,8 @@ ev-vrptw-dataprep --cities Bath Cambridge
 ```
 
 Options: `--cities`, `--benchmarks`, `--scales` (km, default 5), `--plots none|first|all`
-(default `first`), `--diagnose` (DEM sanity check on the first instance), and `--data-dir`
+(default `first`: one image per run; `all` draws every instance), `--network mst|ring` (default
+`mst`; see [Ring road](#ring-road)), `--diagnose` (DEM sanity check on the first instance), and `--data-dir`
 (or the `$EV_VRPTW_DATA` environment variable) to use a data root outside the repo.
 
 Two sample cities with all 16 benchmarks take about 10 seconds once the DEMs are cached.
@@ -121,6 +123,30 @@ Outputs: the raw instances in `data/raw/extended/<benchmark>_<customers>.csv` (f
 the trees in `data/processed/mst/`. The pipeline then writes the city files
 `instances/<City>/<City>_5_r101_200.csv` and `edge_profiles/<City>_5_r101_200.csv`.
 
+## Ring road
+
+`ring.py` adds a ring road outside a layout's sites, so vans can go round town instead of only
+through it along the tree:
+
+- bearings from the depot are split into 12 arcs of 30°, from east, anticlockwise;
+- in each arc with sites, the site farthest from the depot gets a **junction** 5 grid units
+  (250 m at 5 km) further out on the same bearing, joined to it by a spur;
+- the junctions are joined in bearing order into a closed ring.
+
+Junctions have no demand and are never stops; their ids follow the sites (`n … n+J-1`). Ring and
+spur edges are **arterial** roads, which the solver drives at their own speed; the tree's edges are
+**town** roads. The ring is not checked for crossing tree edges: it is a bypass on its own level.
+
+```bash
+PYTHONPATH=src python -m ev_vrptw_dataprep --benchmarks r101 c107 --network ring --plots all
+```
+
+This leaves the site CSVs alone and writes, per benchmark, `network/<benchmark>_ring.txt` (grid units,
+any city: `J id x y` junctions, then `E u v town|arterial` edges with the tree's first), and per city
+`instances/<City>/<City>_5_<benchmark>_ring_junctions.csv` (same columns as the instance),
+`edge_profiles/<City>_5_<benchmark>_ring.csv` (every edge, tree and ring) and the plot
+`plots/<City>_5_<benchmark>_ring.png`.
+
 ## Weather
 
 ```bash
@@ -160,6 +186,7 @@ dataprep/
 │   ├── plots.py        MST and elevation plot
 │   ├── pipeline.py     generate_instance, generate_short_paths, CLI
 │   ├── extend.py       add stores to a layout, growing its network
+│   ├── ring.py         ring road around a layout: junctions, arterial edges
 │   └── weather.py      Open-Meteo download, CLI
 ├── notebooks/
 │   ├── copernicus-elevation-model.ipynb   original notebook this package came from

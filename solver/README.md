@@ -17,7 +17,7 @@ solver/
 |---|---|
 | `Instance` | Loads an instance (customers, demands, time windows, coordinates, elevation), the short-path file and the weather file. Builds the distance and slope matrices and holds the current set of routes. Also writes route and detailed logs. |
 | `Route` | One vehicle route. Simulates the route over time (arrival, service and departure times, lateness, loading) and its energy use per minute (see [Energy model](#energy-model)). |
-| `MST` | Paths between pairs of customers along the minimum spanning tree: read per pair from a `*_short_paths.txt` file, or walked on the tree read from a `*_mst.txt` edge list. Legs are expanded into `SubStep`s. |
+| `MST` | The road network and the path between each pair of sites: read per pair from a `*_short_paths.txt` file, walked on the tree read from a `*_mst.txt` edge list, or, for a network with loops (`*_ring.txt`, tree plus ring road), chosen by Dijkstra over junctions and classed edges (town or arterial). |
 | `LNS` | Adaptive Large Neighbourhood Search (see [Search](#search)). |
 | `*.hpp` structs | Small value types: `SoCEntry`, `LegResult`, `StepResult`, `MinuteResult`, `SolutionScore`, `StoreData`, `StoreCount`, `Quadrant`. |
 
@@ -38,9 +38,30 @@ solver/
   - `1c` terrain and weather, every day of the year
 
   Each writes one row per city and day: lateness, depleted routes (charge below 0 at any
-  minute), lowest and mean final charge, and `feasible` (nothing late, nothing depleted). A
+  minute), lowest and mean final charge, `feasible` (nothing late, nothing depleted), and
+  `below_reserve_routes` (routes whose charge drops below the battery reserve, `--reserve`). A
   `flatland` row re-simulates the baseline itself as the reference.
-- `exp2`: placeholder
+- `exp2`: **re-planning for terrain and weather**. For each benchmark and city, starting from the
+  flatland baseline with its fleet, re-plans under each model with the same extra iterations and
+  seed, then judges every plan under the city's terrain and real weather on all 365 days:
+  - `F0` the baseline itself; `F+` a control, flatland again for the same iterations (what extra
+    search alone changes);
+  - `T` the city's terrain, flatland weather;
+  - `W` flat terrain, and `TW` the city's terrain, each scored across the year's weather: the
+    search's cost is the weighted mean over K representative days (default 12: the 2 worst days of
+    the baseline in exp1c, plus the middle day of K-2 equal bands of the rest, weighted by size).
+  - Recovery: a model with fewer than 95% good days (no stop more than 5 min late, no van below
+    the battery reserve) re-plans with 1, 2, 3 more vans (`F0+1`, `TW+2`, ...).
+  - `--phase 2`: `TWm`, one TW plan per month on 4 of that month's days, judged on that month.
+    `--phase 3`: `PF`, a perfect forecast, one plan per representative day, judged on that day.
+
+  Writes `solutions/exp2_<scale>[_ring]/<benchmark>/<city>/`: `plan_<id>.txt`, `exp2_days.csv`
+  (the representative days), `exp2_eval.csv` (one row per plan and day: lateness, worst lateness,
+  stops over 5 min late, depleted and below-reserve routes, lowest charge, kWh, driver-minutes,
+  `feasible`, `good`) and `exp2_plans.csv` (one row per plan: vans, distance, solve seconds, good
+  days, and how it differs from F0: store pairs regrouped, stores moved van, arcs kept, load ×
+  climb). `python -m analysis.exp2_report` (from the repo root) summarises them, with the cost
+  model in `analysis/costs.py`.
 
 `main.cpp` picks which experiment to run. For now an experiment runs from its class constructor.
 The benchmarks, their fleets and the cities are listed in `experiments/Benchmarks.hpp`. Each
@@ -48,7 +69,7 @@ benchmark is solved with Solomon's capacity (200, or 1000 for r2/rc2), offering 
 vehicle count. The fleet is an upper bound: the LNS can leave vehicles at the depot, and the
 summary's `vehicles` column counts the routes used. Travel here is far faster than Solomon's one
 unit per minute, so the windows are loose and fewer vehicles often suffice (r101: 8, not 19). If the
-flatland solution has late stops or overload, exp0 offers another vehicle and solves again (up to 5
+flatland solution has late stops, overload or a van below the battery reserve, exp0 offers another vehicle and solves again (up to 5
 extra), so every baseline is clean. Matching Solomon's optimum is not the aim.
 
 exp0 and exp0a warm-start from the published solutions in `results/solomon_solutions/<benchmark>.txt`
@@ -101,6 +122,11 @@ cmake --build build
 ./build/release/solver/ev_vrptw --year 2023   # weather year (default 2024; 2022–2025 available)
 ./build/release/solver/ev_vrptw --exp 0 --no-regen   # regen braking off; logs go to <City>_noregen/
 ./build/release/solver/ev_vrptw --exp 0 --start-hour 8   # minute 0 = 08:00 for the weather (default midnight); logs go to <City>_start08/
+./build/release/solver/ev_vrptw --network ring  # tree plus ring road (dataprep --network ring); results in flatland_<scale>_ring/
+./build/release/solver/ev_vrptw --network ring --path shortest --ring-speed 40   # shortest paths; ring at 40 km/h (default fastest, 60)
+./build/release/solver/ev_vrptw --reserve 0.3   # vans must keep 30% charge (default 20%)
+./build/release/solver/ev_vrptw --exp 2 --network ring --bench r204 --city Bath   # re-plan one benchmark in one city
+./build/release/solver/ev_vrptw --exp 2 --network ring --phase 2   # monthly plans (after phase 1)
 ./build/release/solver/ev_vrptw --help
 ```
 
@@ -128,6 +154,7 @@ committed; generate the others with `dataprep/`.
 |---|---|
 | Instance CSV `data/processed/instances/<City>/<City>_<scale>_<benchmark>.csv` | `id,x,y,demand,ready_time,due_time,service_time,scaled_x,scaled_y,lat,lon,elevation` (first row is the depot; read by column position) |
 | Short paths `data/processed/short_paths/<benchmark>_short_paths.txt` | One line per pair, `from to: <steps>`; lines starting with `#` are ignored |
+| Ring network `data/processed/network/<benchmark>_ring.txt` (`--network ring`) | `J id x y` junctions (ids after the sites), then `E u v town\|arterial` edges. The junctions' positions and elevations per city are in `instances/<City>/<City>_<scale>_<benchmark>_ring_junctions.csv`, the profiles of every edge in `edge_profiles/<City>_<scale>_<benchmark>_ring.csv` |
 | MST `data/processed/mst/<benchmark>_mst.txt` | Used when there is no short-paths file. One tree edge per line, `u v` (0-based, depot 0); the path between two sites is found on the tree. Same paths as the short-paths format, which grows with the square of the sites (~400 MB at 1000) |
 | Weather CSV `data/weather/open-meteo/<year>/<City>-weather-<year>.csv` | Open-Meteo hourly data: `month,day,hour,temperature_2m,dew_point_2m,rain,...` |
 
@@ -141,6 +168,28 @@ committed; generate the others with `dataprep/`.
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the
   last one's. Fixed on 2026-11-23; it changes speed and energy slightly, so results from before differ.
+- [x] **The search estimated distances in a straight line.** Insertion detours, relatedness and the
+  route-distance estimate used the Euclidean site matrix, while the exact simulation walks the network
+  (2–3.5× longer). It now uses metres along each leg's network path. Fixed on 2026-12-19 (ring-road
+  branch); from a random start at 20,000 iterations r101 went 83.7 → 80.1 km, r205 91.6 → 88.0 km,
+  so the MST baselines should be re-solved.
+- [x] Ring road: solve exp0 on `--network ring` for every benchmark (dataprep `--network ring` first), then exp1.
+- [x] **Battery reserve in the search.** The objective ignored charge, so the LNS could not steer away
+  from vans running low. It now penalises any route whose charge drops below a reserve (20%,
+  `--reserve`), and exp0 counts such a plan as not clean. Added 2026-12-20. No flatland baseline uses
+  more than ~55% of the battery, so the existing baselines satisfy it; the reserve shapes the search
+  where routes get long (a random start on r205 now ends elsewhere), and binds in earnest once routes
+  are planned for terrain and weather (exp2).
+- [ ] Energy-minimising variant of the objective (an experiment of its own, not the default).
+- [x] exp2 phase 1 (F+, T, W, TW, recovery), with the analysis in `analysis/`. Added 2026-12-20.
+- [ ] exp2 phases 2 (monthly plans) and 3 (perfect forecast) on the pilot; then all 48 benchmarks.
+- [ ] Agree the cost parameters in `analysis/costs.py` (placeholders).
+- [ ] P5 sensitivity (exp3): terrain profile vs one slope per edge, regen on/off, weather vs
+  reference, MST vs complete graph: which simplifications change the chosen plan, and at what
+  computation cost.
+- [ ] P6 model confidence: compare the Copernicus surface model with a bare-earth DEM (e.g. FABDEM),
+  check cumulative ascent against credible profiles; sweep energy parameters (mass, regen
+  efficiency, auxiliary draw, battery size).
 
 ## Search
 
@@ -153,11 +202,16 @@ committed; generate the others with `dataprep/`.
    - a whole route, the shortest of three, so a vehicle can be freed;
    - late stops and stores related to them.
 2. **Repair**: reinserts them by greedy, regret-2 or regret-3 insertion, each with or without noise.
-   Positions are costed with an *estimate*: travel minutes along the network with no rain, slowed by
-   the load as in `Route`, and the slack each route has before its windows. It respects capacity and
-   time windows through the cost.
+   Positions are costed with an *estimate*: metres and travel minutes along each leg's network path
+   (not straight-line), with no rain, slowed by
+   the load as in `Route`, and the slack each route has before its windows. It respects capacity,
+   time windows and the battery reserve through the cost; charge is estimated from the extra metres
+   at the rate (charge per metre) the route used in its last full simulation.
 3. **Evaluate**: only the routes that changed are re-simulated, in full, without the per-minute log.
-   That exact cost (distance, late stops, minutes late, overload) decides.
+   That exact cost decides: distance, plus 10,000 per late stop and 100 per minute late, 10,000 per
+   unit over capacity, and 10,000 per route whose charge drops below the **battery reserve** (20%,
+   `--reserve`) plus 100 per percentage point below it. The reserve is a near-hard constraint, as a
+   fleet keeps charge in hand for detours and weather; energy itself is not minimised.
 4. **Accept** by simulated annealing (a 5% worse solution starts at a 50% chance, cooling to 0.2% of
    that); the best solution seen is kept.
 
@@ -196,6 +250,13 @@ DEM is a surface model that includes buildings and trees):
 - **Acceleration**: `½·m·v²` at the start of each MST edge after a stop.
 - **Parked**: HVAC draw, by temperature band, while waiting or serving.
 
-Speed comes from the edge length band (25/35/55 km/h), slowed by gradient, rain and load.
+Speed comes from the edge length band (25/35/55 km/h) on town roads, or the arterial speed on the
+ring road and its links (60 km/h, `--ring-speed`), slowed by gradient, rain and load.
+
+On a network with loops each leg takes the **fastest** path (`--path fastest`, the default): least
+minutes with no load and no rain, over this city's grades. Rain and load slow every road alike, so
+they do not change the choice. Paths are chosen again whenever the terrain changes (`flattenCity`),
+so a flatland baseline uses flat-road paths and a re-simulation in a city uses that city's.
+`--path shortest` takes the fewest metres instead. On a tree there is one path either way.
 Rain also lengthens each stop: 10% above 2 mm/h, 20% above 8 mm/h.
 The constants are in `include/Route.hpp`.

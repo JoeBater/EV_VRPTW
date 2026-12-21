@@ -41,6 +41,7 @@ class Route {
     
         vector<double> soc_summary;
         std::vector<SoCEntry> soc_detail;
+        double min_soc = 1.0;   // lowest charge at any minute of the last simulation
         
         double hvacDrawKW(double temp);
         
@@ -68,6 +69,8 @@ class Route {
         inline static bool REGEN_BRAKING = true; // switched off with main.cpp --no-regen
         inline static int DAY_START_HOUR = 0;    // clock hour of minute 0, for weather (main.cpp --start-hour)
         inline static bool RECORD_DETAIL = true; // per-minute soc_detail; the search turns it off
+        inline static double SOC_RESERVE = 0.2;     // charge a van should keep in hand (main.cpp --reserve)
+        inline static double ARTERIAL_SPEED = 60.0; // km/h on arterial roads (ring road; main.cpp --ring-speed)
 
         // terrain: gravity on each ~100 m segment of the MST edges
         const double VAN_MASS_KG = 2500.0;      // e.g. eSprinter, empty
@@ -109,6 +112,19 @@ class Route {
         static bool recordDetail() { return RECORD_DETAIL; }
         // speed multiplier for a load (1 empty, down to 0.8 from 80 units up)
         static double loadSpeedFactor(int load);
+        static double loadKg(int load) { return load * LOAD_KG_CONV; }
+        double batteryKWh() const { return FULL_BATTERY_KWH; }
+        int getDepotDepartureTime() const { return depot_departure_time; }
+        static void setSocReserve(double fraction) { SOC_RESERVE = fraction; }
+        static double socReserve() { return SOC_RESERVE; }
+        static void setArterialSpeed(double kmh) { ARTERIAL_SPEED = kmh; }
+        static double arterialSpeed() { return ARTERIAL_SPEED; }
+        // km/h on the network edge a -> b before slope, rain and load: the arterial speed, or a
+        // town road's band by edge length
+        double notionalSpeed(int a, int b, double step_dist, const MST& spanning_tree);
+        // minutes along the single network edge a -> b, no load and no rain, unrounded
+        double edgeMinutes(int a, int b, const vector<vector<int>>& distanceMatrix,
+                           const vector<vector<double>>& slopeMatrix, const MST& spanning_tree);
         // minutes from -> to with no load and no rain, unrounded (the search's estimate)
         double legMinutes(int from, int to, const vector<vector<int>>& distanceMatrix,
                           const vector<vector<double>>& slopeMatrix, const MST& spanning_tree);
@@ -211,6 +227,9 @@ class Route {
     */
     
         vector<SoCEntry> getSoCDetail() const;
+        // lowest charge (fraction of a full battery) at any minute of the last simulation,
+        // kept even when the per-minute detail is off
+        double getMinSoC() const { return min_soc; }
         
         int getCapacity();
         int getRouteFeasibility() const;

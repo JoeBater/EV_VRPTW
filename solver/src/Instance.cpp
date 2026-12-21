@@ -6,9 +6,15 @@ Instance::Instance(string instanceFile, string spanningTreeFile, string weatherF
     setVehicleCapacity(vc);
     readInstanceFile(instanceFile);
     readSpanningTree(spanningTreeFile);
+    if (spanning_tree.hasLoops()) {
+        // the junctions' positions and elevations sit beside the instance, per city
+        string junctions = instanceFile.substr(0, instanceFile.size() - 4) + "_ring_junctions.csv";
+        readJunctionFile(junctions);
+    }
     if (!edgeProfileFile.empty()) {
         readEdgeProfiles(edgeProfileFile);
     }
+    computePaths();
     readWeatherFile(weatherFile);
     //displayWeatherData();
     
@@ -149,6 +155,72 @@ void Instance::readEdgeProfiles(string filename) {
         cout << "reading edge profiles <" + filename + ">\n";
     }
     spanning_tree.readEdgeProfiles(filename);
+}
+
+void Instance::readJunctionFile(string filename) {
+    junctionData.clear();
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        std::cerr << "Error opening junction file! " << filename << std::endl;
+        return;
+    }
+    std::string line;
+    std::getline(file, line);  // header; same columns as the instance file
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
+        std::stringstream ss(line);
+        std::string token;
+        StoreData data{};
+        for (int column = 0; std::getline(ss, token, ','); column++) {
+            if (column == 0) data.id = std::stoi(token) - 1;
+            if (column == 7) data.x = (int)std::lround(std::stod(token));
+            if (column == 8) data.y = (int)std::lround(std::stod(token));
+            if (column == 11) data.elevation = std::stod(token);
+        }
+        junctionData.push_back(data);
+    }
+    int n = instanceData.size();
+    const auto& ids = spanning_tree.junctionIds();
+    bool ok = junctionData.size() == ids.size();
+    for (size_t j = 0; ok && j < ids.size(); j++) ok = (junctionData[j].id == n + (int)j && ids[j] == n + (int)j);
+    if (!ok) std::cerr << "Warning: junctions in " << filename << " do not follow the sites as the network expects" << std::endl;
+    if (VERBOSE) std::cout << "Junctions: " << junctionData.size() << endl;
+    generateDistanceMatrix();
+    generateSlopeMatrix();
+}
+
+void Instance::computePaths() {
+    int n = instanceData.size();
+    if (spanning_tree.hasLoops()) {
+        int N = spanning_tree.nodeCount();
+        if ((int)distanceMatrix.size() < N) {
+            std::cerr << "Error: the network has " << N << " nodes but only " << distanceMatrix.size()
+                      << " have positions" << std::endl;
+            return;
+        }
+        vector<vector<double>> w(N, vector<double>(N, -1.0));
+        Route probe;
+        for (const auto& e : spanning_tree.edges()) {
+            for (auto [a, b] : {std::pair{e.u, e.v}, std::pair{e.v, e.u}}) {
+                w[a][b] = FASTEST_PATH ? probe.edgeMinutes(a, b, distanceMatrix, slopeMatrix, spanning_tree)
+                                       : (double)distanceMatrix[a][b];
+            }
+        }
+        spanning_tree.setPaths(w);
+    }
+    // metres along each chosen path, for the search
+    networkDistance.assign(n, vector<int>(n, 0));
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            if (i == j) continue;
+            vector<int> nodes = spanning_tree.getSteps(i, j);
+            nodes.insert(nodes.begin(), i);
+            nodes.push_back(j);
+            int d = 0;
+            for (size_t k = 0; k + 1 < nodes.size(); k++) d += distanceMatrix[nodes[k]][nodes[k + 1]];
+            networkDistance[i][j] = d;
+        }
+    }
 }
 
 MST Instance::getSpanningTree() {
@@ -359,6 +431,13 @@ int Instance::getTotalOverload() {
     return total_overload;
 }
 
+int Instance::getRoutesBelowReserve() const {
+    int below = 0;
+    for (const Route& route : routes)
+        if (route.getMinSoC() < Route::socReserve()) below++;
+    return below;
+}
+
 void Instance::displayInstanceData() {
     if (VERBOSE) {
         std::cout << "Instance Data " << instanceData.size() << " rows" << endl;
@@ -475,7 +554,9 @@ void Instance::displayWeatherData() {
 
 // function to generate distance matrix from the data
 void Instance::generateDistanceMatrix() {
-    int n = instanceData.size();
+    vector<StoreData> nodes = instanceData;   // sites, then any ring-road junctions
+    nodes.insert(nodes.end(), junctionData.begin(), junctionData.end());
+    int n = nodes.size();
 
     if (n == 0) {
         cerr << "No data available to generate distance matrix." << endl;
@@ -489,8 +570,8 @@ void Instance::generateDistanceMatrix() {
     for (int i = 0; i < n; ++i) {
         for (int j = 0; j < n; ++j) {
             if (i != j) {
-                int dx = instanceData[i].x - instanceData[j].x;
-                int dy = instanceData[i].y - instanceData[j].y;
+                int dx = nodes[i].x - nodes[j].x;
+                int dy = nodes[i].y - nodes[j].y;
                 distanceMatrix[i][j] = ceil(sqrt(dx * dx + dy * dy));
             } else {
                 distanceMatrix[i][j] = 0;
@@ -502,7 +583,9 @@ void Instance::generateDistanceMatrix() {
 };
 
 void Instance::generateSlopeMatrix() {
-    int n = instanceData.size();
+    vector<StoreData> nodes = instanceData;
+    nodes.insert(nodes.end(), junctionData.begin(), junctionData.end());
+    int n = nodes.size();
 
     if (n == 0) {
         cerr << "No data available to generate slope matrix." << endl;
@@ -516,8 +599,8 @@ void Instance::generateSlopeMatrix() {
     for (int i = 0; i < n; ++i) {
         for (int j = 0; j < n; ++j) {
             if (i != j) {
-                double ei = instanceData[i].elevation;
-                double ej = instanceData[j].elevation;
+                double ei = nodes[i].elevation;
+                double ej = nodes[j].elevation;
                 double dist = distanceMatrix[i][j];
                 slopeMatrix[i][j] = (dist > 0.001) ? ((ej - ei) / dist) : 0.0;
             }
@@ -528,14 +611,10 @@ void Instance::generateSlopeMatrix() {
 };
 
 void Instance::flattenCity() {
-    
-    int n = instanceData.size();
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < n; ++j) {
-            slopeMatrix[i][j] = 0.0;
-        }
-    }
+    for (auto& row : slopeMatrix)
+        for (auto& slope : row) slope = 0.0;
     spanning_tree.flattenProfiles();
+    computePaths();   // the fastest paths on flat roads
 }
 
 void Instance::useCompleteGraph() {
@@ -574,6 +653,66 @@ int Instance::estimateNumRoutes() {
 void Instance::simulate(Route& route) {
     route.simulateRouteTimelineMST(distanceMatrix, slopeMatrix, spanning_tree, ready_times, due_times, service_times,
                                    vehicle_capacity, demands, temperatures, rainfall);
+}
+
+void Instance::simulate(Route& route, const DayWeather& weather) {
+    route.simulateRouteTimelineMST(distanceMatrix, slopeMatrix, spanning_tree, ready_times, due_times, service_times,
+                                   vehicle_capacity, demands, weather.temperatures, weather.rainfall);
+}
+
+DayWeather Instance::dayWeather(int month, int day) const {
+    DayWeather w;
+    w.month = month;
+    w.day = day;
+    w.temperatures.assign(24, 0.0);
+    w.rainfall.assign(24, 0.0);
+    for (const auto& entry : weatherData) {
+        if (entry.month == month && entry.day == day && entry.hour >= 0 && entry.hour < 24) {
+            w.temperatures[entry.hour] = entry.temp_C;
+            w.rainfall[entry.hour] = entry.rain_mm;
+        }
+    }
+    return w;
+}
+
+DayWeather Instance::currentWeather() const {
+    DayWeather w;
+    w.temperatures = temperatures;
+    w.rainfall = rainfall;
+    return w;
+}
+
+void Instance::setScenarios(const vector<DayWeather>& days, const vector<double>& weights) {
+    scenarios = days;
+    scenarioWeights = weights;
+    if (scenarioWeights.size() != scenarios.size()) scenarioWeights.assign(scenarios.size(), 1.0);
+    double total = 0.0;
+    for (double w : scenarioWeights) total += w;
+    for (double& w : scenarioWeights) w = total > 0.0 ? w / total : 1.0 / scenarios.size();
+}
+
+double Instance::legAscent(int a, int b) const {
+    vector<int> nodes = spanning_tree.getSteps(a, b);
+    nodes.insert(nodes.begin(), a);
+    nodes.push_back(b);
+    double climb = 0.0;
+    for (size_t k = 0; k + 1 < nodes.size(); k++) {
+        int u = nodes[k], v = nodes[k + 1];
+        const vector<EdgeSegment>* profile = spanning_tree.getSegments(u, v);
+        if (profile == nullptr || profile->empty()) {
+            climb += std::max(0.0, slopeMatrix[u][v] * distanceMatrix[u][v]);
+            continue;
+        }
+        for (const auto& s : *profile) climb += std::max(0.0, s.dz);
+    }
+    return climb;
+}
+
+void Instance::addEmptyRoutes(int k) {
+    for (int i = 0; i < k; i++) {
+        routes.push_back(Route());
+        routes.back().setRouteNumber(routes.size() - 1);
+    }
 }
 
 vector<vector<double>> Instance::travelMinutes() {

@@ -20,7 +20,9 @@ using namespace std;
 // result is never worse than the start. Operators are picked by adaptive weights. The best
 // solution is finally polished route by route (2-opt and or-opt, exact cost).
 //
-// Cost = distance (m) + 10,000 per late stop + 100 per minute late + 10,000 per unit over capacity.
+// Cost = distance (m) + 10,000 per late stop + 100 per minute late + 10,000 per unit over capacity
+// + 10,000 per route below the battery reserve and 100 per percentage point below it. With
+// scenarios (Instance::setScenarios), the lateness and reserve terms are weighted means over days.
 class LNS
 {
 public:
@@ -51,10 +53,15 @@ private:
     double w_lateness = 10000.0;    // per late stop
     double w_tardiness = 100.0;     // per minute late, so the search can tell "nearly" from "very" late
     double w_capacity = 10000.0;    // per unit over capacity
+    double w_reserve = 10000.0;     // per route whose charge drops below the reserve (Route::socReserve)
+    double w_shortfall = 100.0;     // per percentage point below the reserve
+    double reservePenalty(double shortfall) const;   // shortfall: fraction of a battery below the reserve
 
     // exact cost of each route (from the full simulation)
     struct RouteCost {
         int distance = 0, late = 0, tardiness = 0, overload = 0;
+        double used = 0.0;       // deepest discharge (1 - lowest charge), a fraction of the battery
+        double shortfall = 0.0;  // charge below the reserve at the lowest point
         double cost = 0.0;
     };
     vector<RouteCost> cost;
@@ -67,6 +74,7 @@ private:
         vector<int> latest;   // latest arrival that keeps the rest of the route on time; then the depot
         vector<int> legLoad;  // load on the leg into each stop, then the depot
         int load = 0;
+        double metres = 0.0;  // along the network, depot to depot
     };
     vector<Schedule> sched;
 
@@ -95,6 +103,7 @@ private:
     vector<int>& seq(int r) { return inst->getRoutes()[r].getRoute(); }
     int legTime(int a, int b, int load) const;
     RouteCost evaluate(int r);
+    RouteCost evaluateScenarios(int r);
     void buildSchedule(int r);
     void touch(int r);
     void locate();
@@ -108,10 +117,13 @@ private:
     void routeRemoval(vector<char>& mark);
     void lateRemoval(int q, vector<char>& mark);
 
+    double averageRate = 0.0;          // charge used per metre over the whole solution
+    double rate(int r) const;          // charge used per metre on route r, from its last exact simulation
+    double reserveEstimate(double used) const;   // penalty for an estimated discharge
     double insertionCost(int c, int r, int p);
     void repair(int k, bool noise);
 
-    double estimateCost(const vector<int>& s) const;
+    double estimateCost(const vector<int>& s, double rate) const;
     bool tryRoute(int r, const vector<int>& candidate);
     void polishRoute(int r);
 
