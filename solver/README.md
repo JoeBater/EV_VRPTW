@@ -63,6 +63,62 @@ solver/
   climb). `python -m analysis.exp2_report` (from the repo root) summarises them, with the cost
   model in `analysis/costs.py`.
 
+#### exp2 results (ring network, December 2026)
+
+Phase 1 on all 48 benchmarks × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
+pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc201, rc204). A
+**good day** has no stop more than 5 minutes late and no van below the 20% reserve.
+
+**Share of good days**, averaged over benchmarks and cities:
+
+| Stores | F0 | F+ | T | W | TW |
+|---|---|---|---|---|---|
+| 100 | 92.7% | 92.5% | 92.7% | 96.4% | **97.4%** |
+| 200 | 91.3% | 91.3% | 91.4% | 95.4% | **96.6%** |
+| 400 | 90.8% | 90.5% | 90.8% | 93.5% | **95.3%** |
+
+- **Weather is what matters.**
+  - Extra search on flatland (F+) gains nothing, and planning for hills alone (T) almost nothing.
+  - Weather alone (W) gets most of the gain, and adding hills (TW) adds 1–2 points more.
+- **TW cuts days with a van below the reserve from about 4.6% to 1.6%** at every size.
+  - Days 5–30 minutes late fall by between a third and two thirds.
+  - The cost is 0.5–1.5% more distance, at about the same energy.
+- **Long-route layouts gain most.**
+  - R2 at 400 stores: 76% → 92% good days.
+  - RC2 at 400 stores: 91% → 97%.
+- **C1 at 400 stores barely moves** (89.5% → 90.1%). It is being re-run at 100,000 iterations to see whether
+  the budget is too small for that size.
+
+**City–benchmark pairs reaching 95% good days with up to 3 extra vans:**
+
+| Stores | F0 | T | TW |
+|---|---|---|---|
+| 100 | 76% | 72% | 98% |
+| 200 | 64% | 65% | 93% |
+| 400 | 53% | 50% | 73% |
+
+Flatland plans often cannot be rescued by adding vans. On c107 the lateness comes from rain lengthening
+stops, which only a plan that sees the weather avoids.
+
+**Monthly plans (phase 2) and a perfect forecast (phase 3), on the pilot.**
+- Twelve monthly TW plans are no better than one TW plan for the year.
+  - Better on 5 of the 8 benchmarks, worse on 3.
+  - Distance and cost are within 1%.
+  - Each monthly plan sees only 4 days, so it guards less well against the worst ones.
+- On each city's 12 representative days, weighted by the share of the year each stands for, the year-long TW
+  plan comes within 2 points of a perfect forecast on 7 of 8 benchmarks.
+- The exception is r204: even a perfect forecast fails about 14% of days there, because its 2 vans are too few.
+  That is a fleet-size problem, not a planning one.
+
+**Plans differ even under the same model.** On r204 in Bath the F+ control alone moved 12% of stores to
+another van. Read the plan-difference measures against F+, not as absolute values.
+
+**Cost per successful delivery**, using the placeholder rates in `analysis/costs.py`:
+- 100 stores: TW is cheapest (£13.49 against £13.95 for F0).
+- 200 and 400 stores: about equal.
+
+These figures are not meaningful until the rates are agreed.
+
 `main.cpp` picks which experiment to run. For now an experiment runs from its class constructor.
 The benchmarks, their fleets and the cities are listed in `experiments/Benchmarks.hpp`. Each
 benchmark is solved with Solomon's capacity (200, or 1000 for r2/rc2), offering its best-known
@@ -182,7 +238,10 @@ committed; generate the others with `dataprep/`.
   are planned for terrain and weather (exp2).
 - [ ] Energy-minimising variant of the objective (an experiment of its own, not the default).
 - [x] exp2 phase 1 (F+, T, W, TW, recovery), with the analysis in `analysis/`. Added 2026-12-20.
-- [ ] exp2 phases 2 (monthly plans) and 3 (perfect forecast) on the pilot; then all 48 benchmarks.
+- [x] exp2 phases 2 (monthly plans) and 3 (perfect forecast) on the pilot; phase 1 on all 48 benchmarks.
+  Done 2026-12-22; see [exp2 results](#exp2-results-ring-network-december-2026).
+- [ ] exp2 C1 at 400 stores at 100,000 iterations (running; the 20,000-iteration results are archived in
+  `results/solutions/archive_2026-12-22_exp2_c1_400_20k`). If the gain grows, scale the budget with size.
 - [ ] Agree the cost parameters in `analysis/costs.py` (placeholders).
 - [ ] P5 sensitivity (exp3): terrain profile vs one slope per edge, regen on/off, weather vs
   reference, MST vs complete graph: which simplifications change the chosen plan, and at what
