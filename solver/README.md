@@ -86,8 +86,13 @@ pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc20
 - **Long-route layouts gain most.**
   - R2 at 400 stores: 76% → 92% good days.
   - RC2 at 400 stores: 91% → 97%.
-- **C1 at 400 stores barely moves** (89.5% → 90.1%). It is being re-run at 100,000 iterations to see whether
-  the budget is too small for that size.
+- **C1 at 400 stores barely moves** (89.5% → 90.1%), so it was re-run at 100,000 iterations for every model
+  (2 h of search per city, against 28 min). The tables here use 20,000 throughout.
+  - With more search, TW reaches 91.4% good days and days 5–30 minutes late drop from 10.0% to 8.2%.
+  - Pairs reaching 95% good days within 3 extra vans rise from 8% to 35% for TW, and stay at 3% for F0 and T.
+  - So the budget was part of the problem at this size.
+  - c109_400 does not move at either budget. Every model returns the baseline almost unchanged: the search
+    never leaves its starting plan, so a fixed iteration count is not enough here.
 
 **City–benchmark pairs reaching 95% good days with up to 3 extra vans:**
 
@@ -240,8 +245,12 @@ committed; generate the others with `dataprep/`.
 - [x] exp2 phase 1 (F+, T, W, TW, recovery), with the analysis in `analysis/`. Added 2026-12-20.
 - [x] exp2 phases 2 (monthly plans) and 3 (perfect forecast) on the pilot; phase 1 on all 48 benchmarks.
   Done 2026-12-22; see [exp2 results](#exp2-results-ring-network-december-2026).
-- [ ] exp2 C1 at 400 stores at 100,000 iterations (running; the 20,000-iteration results are archived in
-  `results/solutions/archive_2026-12-22_exp2_c1_400_20k`). If the gain grows, scale the budget with size.
+- [x] exp2 C1 at 400 stores at 100,000 iterations (done 2026-12-22). The gain grows, so the budget matters
+  at 400 stores. `exp2_5_ring/c10[789]_400` now holds the 100,000-iteration runs; the 20,000-iteration runs
+  are in `results/solutions/archive_2026-12-22_exp2_c1_400_20k`.
+- [ ] Scale the exp2 iteration budget with size, and re-run the 400-store benchmarks.
+- [ ] c109_400: the search does not leave the baseline at 100,000 iterations. Try larger destroy sizes or
+  a restart from a perturbed plan.
 - [ ] Agree the cost parameters in `analysis/costs.py` (placeholders).
 - [ ] P5 sensitivity (exp3): terrain profile vs one slope per edge, regen on/off, weather vs
   reference, MST vs complete graph: which simplifications change the chosen plan, and at what
