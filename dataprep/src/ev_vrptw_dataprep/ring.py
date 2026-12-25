@@ -62,10 +62,16 @@ def ring_road(coordinates, arcs=ARCS, margin=MARGIN):
     return np.array(junctions).reshape(-1, 2), ring_edges, spur_edges
 
 
-def write_network(tree_edges, junctions, ring_edges, spur_edges, n, output_path):
-    """The tree plus ring, in the J/E format the solver reads."""
+KEPT = "# ring kept from "   # header of a network whose ring was copied from a base layout
+
+
+def write_network(tree_edges, junctions, ring_edges, spur_edges, n, output_path, kept_from=None):
+    """The tree plus ring, in the J/E format the solver reads. kept_from: the base layout whose ring
+    this is (extend.py --on-road); the pipeline then never regenerates it."""
     with open(output_path, "w") as f:
         f.write("# Road network: tree plus ring road (dataprep ring.py)\n")
+        if kept_from:
+            f.write(f"{KEPT}{kept_from}\n")
         f.write("# J id x y      junction, Solomon grid units; ids follow the sites\n")
         f.write("# E u v class   edge, class town or arterial\n")
         for i, (x, y) in enumerate(junctions):
@@ -90,3 +96,12 @@ def read_network(path):
             elif parts[0] == "E":
                 edges.append((int(parts[1]), int(parts[2]), parts[3]))
     return junctions, edges
+
+
+def ring_kept(path):
+    """True if the network file at path has a ring copied from a base layout (not to be rebuilt)."""
+    try:
+        with open(path) as f:
+            return any(line.startswith(KEPT) for line in f if line.startswith("#"))
+    except FileNotFoundError:
+        return False

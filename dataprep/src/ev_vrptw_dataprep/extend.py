@@ -49,7 +49,8 @@ import rasterio
 from rasterio.transform import rowcol
 from rasterio.windows import from_bounds
 from .geometry import prim_mst, sample_edge, xy_to_latlon
-from .pipeline import load_cities, load_solomon, raw_instance_path, read_tree
+from .pipeline import load_cities, load_solomon, raw_instance_path, read_tree, ring_network_path
+from .ring import read_network, write_network
 
 WATER_M  = 1.5    # below this the DEM is water (as for the city points in cities.csv)
 NEAR_M   = (50, 100)   # metres from an existing customer, for --placement near / mixed
@@ -146,13 +147,20 @@ def new_customers(benchmark_df, xy, rng, donors):
             ready = int(rng.integers(lo, hi - width + 1))
             due   = ready + width
         assert ready + service <= due, (x, y, ready, due)
-        rows.append(dict(x=int(x), y=int(y), demand=int(donor.demand),
+        rows.append(dict(x=x, y=y, demand=int(donor.demand),
                          ready_time=ready, due_time=due, service_time=service))
     return pd.DataFrame(rows)
 
 
+def grid_text(v):
+    """A grid coordinate as text: whole numbers as in Solomon ("12"), else up to 4 decimals."""
+    v = float(v)
+    return str(int(v)) if v == round(v) else f"{v:.4f}".rstrip("0").rstrip(".")
+
+
 def write_raw(df, path):
     out = df[["id", "x", "y", "demand", "ready_time", "due_time", "service_time"]].copy()
+    out["x"], out["y"] = out["x"].map(grid_text), out["y"].map(grid_text)
     out.columns = RAW_COLS
     out.to_csv(path, index=False)
     print(f"  Written: {path}")
@@ -200,6 +208,105 @@ def extend(base, benchmarks, add, seed, paths, scale=5, city_names=None, placeme
         write_tree(edges, paths.mst_dir / f"{name}_mst.txt")
 
 
+# ============================================================
+# DENSIFY: stores on existing roads, and repeat customers (the 600 round)
+# ============================================================
+
+def road_checkpoints(coords, edges, dems, unit):
+    """
+    The interior ~100 m elevation checkpoints of the tree's roads (sample_edge, as the pipeline draws
+    them), in grid units, on land in every city: (edge index, fraction along u -> v, x, y).
+    """
+    depot = coords[0]
+    checkpoints = []
+    for k, (u, v) in enumerate(edges):
+        A, B = coords[u] * unit, coords[v] * unit
+        if np.hypot(*(B - A)) == 0:
+            continue
+        samples = sample_edge(A, B, SUBSTEP_INTERVAL)
+        steps = len(samples) - 1
+        for i in range(1, steps):
+            checkpoints.append((k, i / steps, samples[i][0] / unit, samples[i][1] / unit))
+    return [q for q in checkpoints if on_land([(q[2], q[3])], depot, dems, unit)]
+
+
+def split_edges(edges, stops, first_id):
+    """
+    Replace each edge that has new stops on it by a chain u - s1 - s2 - ... - v, in order along it.
+    stops: (edge index, fraction) per new store, numbered first_id, first_id + 1, ... in that order.
+    """
+    on_edge = {}
+    for j, (k, t) in enumerate(stops):
+        on_edge.setdefault(k, []).append((t, first_id + j))
+    out = []
+    for k, (u, v) in enumerate(edges):
+        chain = [u] + [s for _, s in sorted(on_edge.get(k, []))] + [v]
+        out += list(zip(chain[:-1], chain[1:]))
+    return out
+
+
+def inherit_ring(base, name, tree, n_base, n, paths):
+    """The base layout's ring (same junctions, ring and spur roads) around the new tree; never rebuilt."""
+    junctions, edges = read_network(ring_network_path(base, paths))
+    shift = n - n_base
+    ids = sorted(junctions)
+    assert ids == list(range(n_base, n_base + len(ids))), f"{base}: junction ids must follow the sites"
+    move = lambda s: s + shift if s >= n_base else s
+    arterial = [(move(u), move(v)) for u, v, c in edges if c == "arterial"]
+    os.makedirs(paths.network_dir, exist_ok=True)
+    write_network(tree, [junctions[i] for i in ids], arterial, [], n, ring_network_path(name, paths),
+                  kept_from=base)
+
+
+def densify(base, benchmarks, on_road, repeat, seed, paths, scale=5, city_names=None):
+    """
+    Add `on_road` stores at checkpoints on the base tree's roads (each splits its road; no new road is
+    built) and `repeat` customers at existing stores (a zero-length road to the store). A layout with
+    fewer checkpoints than `on_road` uses them all and makes up the rest with repeat customers, so the
+    road network never grows. The ring of each benchmark is kept.
+    """
+    cities = load_cities(paths.cities_file, city_names)
+    base_df, base_edges = base_network(base, paths)
+    rng    = np.random.default_rng([seed, len(base_df) - 1])
+    for b in benchmarks:
+        other = load_solomon(raw_instance_path(b, paths))
+        if not np.array_equal(other[["x", "y"]].values, base_df[["x", "y"]].values):
+            raise SystemExit(f"{b} does not share {base}'s layout")
+
+    unit   = metres_per_unit(scale)
+    coords = base_df[["x", "y"]].to_numpy(dtype=float)
+    n_base = len(coords)
+    checkpoints = road_checkpoints(coords, base_edges, city_dems(cities, paths), unit)
+    if len(checkpoints) >= on_road:
+        chosen = [checkpoints[i] for i in rng.choice(len(checkpoints), on_road, replace=False)]
+    else:                                                      # too few: all of them, then repeats
+        chosen = [checkpoints[i] for i in rng.permutation(len(checkpoints))]
+        repeat += on_road - len(chosen)
+        on_road = len(chosen)
+    stores = rng.choice(np.arange(1, n_base), repeat, replace=False)
+
+    tree  = split_edges(base_edges, [(k, t) for k, t, _, _ in chosen], n_base)
+    tree += [(int(s), n_base + on_road + j) for j, s in enumerate(stores)]
+    xy    = np.array([(x, y) for _, _, x, y in chosen] + [tuple(coords[s]) for s in stores])
+    total = n_base - 1 + on_road + repeat
+    assert len(tree) == total
+    print(f"{base}: {on_road} stores at road checkpoints (of {len(checkpoints)}), "
+          f"{repeat} repeat customers -> {total} customers")
+
+    os.makedirs(paths.extended_dir, exist_ok=True)
+    os.makedirs(paths.mst_dir, exist_ok=True)
+    for b in benchmarks:
+        df  = load_solomon(raw_instance_path(b, paths))
+        solomon = load_solomon(paths.instances_dir / f"{b.split('_')[0]}.csv")
+        new = new_customers(df, xy, rng, solomon.iloc[1:])
+        new.insert(0, "id", range(len(df) + 1, len(df) + 1 + len(new)))
+        name = f"{b.split('_')[0]}_{total}"
+        write_raw(pd.concat([df, new], ignore_index=True), paths.extended_dir / f"{name}.csv")
+        write_tree(tree, paths.mst_dir / f"{name}_mst.txt")
+        if ring_network_path(b, paths).exists():
+            inherit_ring(b, name, tree, n_base, total + 1, paths)
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -213,7 +320,15 @@ def main(argv=None):
     p.add_argument("--placement", choices=["random", "near", "mixed"], default="random",
                    help="random (R), near an existing customer (C), or a coin flip per store (RC)")
     p.add_argument("--cities", nargs="+", help="cities that must be dry (default: all)")
+    p.add_argument("--on-road", type=int, default=0,
+                   help="instead of --add: stores at points on the base tree's roads (with --repeat)")
+    p.add_argument("--repeat", type=int, default=0,
+                   help="instead of --add: repeat customers at existing stores (with --on-road)")
     args = p.parse_args(argv)
+    if args.on_road or args.repeat:
+        densify(args.base, args.benchmarks, args.on_road, args.repeat, args.seed, Paths.default(),
+                city_names=args.cities)
+        return
     extend(args.base, args.benchmarks, args.add, args.seed, Paths.default(), city_names=args.cities,
            placement=args.placement)
 

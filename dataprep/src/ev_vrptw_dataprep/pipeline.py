@@ -11,7 +11,7 @@ from .dem import dem_path_for, ensure_dem
 from .elevation import diagnose_dem, extract_elevations
 from .geometry import (all_pairs_short_paths, compute_horizontal_distances,
                        compute_slopes, prim_mst, sample_edge, xy_to_latlon)
-from .ring import read_network, ring_road, write_network
+from .ring import read_network, ring_kept, ring_road, write_network
 from .writers import (write_edge_profiles, write_edge_samples, write_scaled_instance,
                       write_short_paths)
 
@@ -28,8 +28,13 @@ def load_solomon(instance_path):
              'ready_time', 'due_date', 'service_time']].copy()
     df.columns = ['id', 'x', 'y', 'demand',
                   'ready_time', 'due_time', 'service_time']
-    # Some source files store integers as floats (e.g. "1.0")
-    return df.astype(int)
+    # Some source files store integers as floats (e.g. "1.0"). Coordinates may be fractional (stores
+    # on a road, from extend.py --on-road); they stay int when all are whole, as in Solomon.
+    df = df.astype(float)
+    for c in df.columns:
+        if c not in ("x", "y") or (df[c] == df[c].round()).all():
+            df[c] = df[c].astype(int)
+    return df
 
 
 def load_cities(cities_file, names=None):
@@ -162,9 +167,11 @@ def generate_instance(
     df = load_solomon(instance_path)
 
     unit = metres_per_unit(scale)
-    df["scaled_x"] = df["x"] * unit
-    df["scaled_y"] = df["y"] * unit
-    coordinates    = df[['scaled_x', 'scaled_y']].values
+    df["scaled_x"] = (df["x"] * unit).round().astype(int)   # whole metres, as the solver reads them
+    df["scaled_y"] = (df["y"] * unit).round().astype(int)
+    # positions, roads and elevations use the exact point (a store on a road sits on its checkpoint);
+    # only the written scaled_x/scaled_y are rounded. Whole-number sites are unaffected.
+    coordinates    = np.column_stack([df["x"] * unit, df["y"] * unit]).astype(float)
     n              = len(df)
 
     # Depot is always site 0
@@ -329,7 +336,10 @@ def main(argv=None):
     print("="*60)
     for benchmark in benchmarks:
         if args.network == "ring":
-            generate_ring_network(benchmark, paths)
+            if ring_kept(ring_network_path(benchmark, paths)):   # a 600 layout keeps its base's ring
+                print(f"  {benchmark}: ring kept from its base, not regenerated")
+            else:
+                generate_ring_network(benchmark, paths)
         elif read_tree(benchmark, paths) is None:   # an extended layout has its tree file instead
             generate_short_paths(benchmark, paths)
 
