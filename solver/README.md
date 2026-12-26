@@ -41,6 +41,33 @@ solver/
   minute), lowest and mean final charge, `feasible` (nothing late, nothing depleted), and
   `below_reserve_routes` (routes whose charge drops below the battery reserve, `--reserve`). A
   `flatland` row re-simulates the baseline itself as the reference.
+
+#### exp1 results by size (December 2026)
+
+These cover all 16 benchmarks at 400 to 1000 stores, on both networks and in all 20 cities. 1b and 1c cover all 365
+days. Here a day is **feasible** if no stop is late at all and no van runs flat. That is stricter than exp2's *good
+day*, which allows up to 5 minutes' lateness, so the shares below are much lower than exp2's.
+
+**Feasible days** (tree / ring):
+
+| Mode | 400 | 600 | 800 | 1000 |
+|---|---|---|---|---|
+| 1a terrain | 67.2% / 64.1% | 54.7% / 54.1% | 53.1% / 48.1% | 41.6% / 42.5% |
+| 1b weather | 73.3% / 76.0% | 73.4% / 70.8% | 73.1% / 72.7% | 69.5% / 67.4% |
+| 1c terrain and weather | 50.6% / 49.3% | 42.4% / 39.6% | 39.2% / 37.4% | 29.3% / 29.6% |
+
+- **Flatland plans get more fragile as stores are added, and terrain drives it.** From 400 to 1000 stores:
+  - Terrain-only feasibility falls by about 25 points; weather-only by only 4–8.
+  - Each van makes more stops in a tighter schedule, and many added customers share a site with overlapping windows.
+  - That leaves less slack, so the minutes added by hills push a stop past its window.
+- **The failures stay small.** On a failing 1c day the median is 2–3 late stops and 2–3 minutes' total lateness, about
+  1% of stops, at every size.
+- **Battery is not the constraint.** No van runs flat at 600–1000 stores.
+  - Days with a van below the 20% reserve fall from 4–5% (1c, 400) to 0.5–2% (1000).
+  - The larger fleets mean shorter routes.
+- **The ring changes almost nothing.** It is within a few points of the tree everywhere, as at 400.
+- **The 2-series is noisy.** In 1c the 1-series falls steadily (tree 45% → 26%), while the 2-series swings between
+  sizes (tree 60%, 37%, 46%, 34%). There are only six 2-series benchmarks, each with long routes.
 - `exp2`: **re-planning for terrain and weather**. For each benchmark and city, starting from the
   flatland baseline with its fleet, re-plans under each model with the same extra iterations and
   seed, then judges every plan under the city's terrain and real weather on all 365 days:
@@ -225,9 +252,13 @@ committed; generate the others with `dataprep/`.
 - [ ] Choose the experiment and its parameters from the command line or a config file, not constructors
 - [ ] Tidy: remove `using namespace std` from headers and `<bits/stdc++.h>` from `Route.hpp`
 - [ ] Add tests (e.g. a small instance with a known route cost)
-- [ ] 600-, 800- and 1000-store instances (dataprep `extend.py --on-road 100 --repeat 100`): add 600, 800 and 1000 to `sizes` in
-  `experiments/Benchmarks.hpp`, then run exp0 (each warm-started from the previous size) and exp1 on them.
-  Raw grid coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
+- [x] 600-, 800- and 1000-store instances (dataprep `extend.py --on-road 100 --repeat 100`): sizes added to
+  `experiments/Benchmarks.hpp`, and exp0 run on both networks, each size warm-started from the previous one. All 96
+  baselines are clean on their first fleet; a 1000-store benchmark takes about 2 h at 250,000 iterations. Raw grid
+  coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
+- [x] exp1 on the 600-, 800- and 1000-store baselines, on both networks (see
+  [exp1 results by size](#exp1-results-by-size-december-2026)).
+- [ ] exp2 on the 600-, 800- and 1000-store benchmarks.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the
