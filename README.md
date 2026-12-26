@@ -15,7 +15,22 @@ route depends on:
 - **Weather**: HVAC draw that depends on temperature; rain affects speed and service times
 
 Solutions are found with **Large Neighbourhood Search** (destroy/repair plus 2-opt), with
-penalties for late arrival and exceeding capacity.
+penalties for late arrival, exceeding capacity and running below a 20% battery reserve.
+
+## Findings so far
+
+- **Flatland plans struggle in real cities.** Baselines solved on flat ground at 20 °C, then re-simulated
+  in 20 UK cities over a year of real weather (exp1), miss time windows or run a van below the battery
+  reserve on a substantial share of days.
+- **Planning for the weather fixes most of it** (exp2).
+  - Plans scored across a year of the city's weather raise the share of good days from 91–93% to 95–97%.
+  - Days with a van below the reserve fall from about 4.6% to 1.6%.
+  - The cost is about 1% more distance.
+- **Terrain alone and extra search change almost nothing.**
+- **One plan for the year is enough.** It comes close to a plan made with a perfect forecast of each day,
+  and monthly plans do no better.
+
+Details in [solver/README.md](solver/README.md#exp2-results-ring-network-december-2026).
 
 ## Repository layout
 
