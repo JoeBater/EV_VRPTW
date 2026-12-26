@@ -164,9 +164,11 @@ committed; generate the others with `dataprep/`.
 - [ ] Choose the experiment and its parameters from the command line or a config file, not constructors
 - [ ] Tidy: remove `using namespace std` from headers and `<bits/stdc++.h>` from `Route.hpp`
 - [ ] Add tests (e.g. a small instance with a known route cost)
-- [ ] 600-, 800- and 1000-store instances (dataprep `extend.py --on-road 100 --repeat 100`): add 600, 800 and 1000 to `sizes` in
-  `experiments/Benchmarks.hpp`, then run exp0 (each warm-started from the previous size) and exp1 on them.
-  Raw grid coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
+- [x] 600-, 800- and 1000-store instances (dataprep `extend.py --on-road 100 --repeat 100`): sizes added to
+  `experiments/Benchmarks.hpp`, and exp0 run on both networks, each size warm-started from the previous one. All 96
+  baselines are clean on their first fleet; a 1000-store benchmark takes about 2 h at 250,000 iterations. Raw grid
+  coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
+- [ ] exp1 on the 600-, 800- and 1000-store baselines.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the
