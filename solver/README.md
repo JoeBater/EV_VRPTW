@@ -41,6 +41,33 @@ solver/
   minute), lowest and mean final charge, `feasible` (nothing late, nothing depleted), and
   `below_reserve_routes` (routes whose charge drops below the battery reserve, `--reserve`). A
   `flatland` row re-simulates the baseline itself as the reference.
+
+#### exp1 results by size (December 2026)
+
+These cover all 16 benchmarks at 400 to 1000 stores, on both networks and in all 20 cities. 1b and 1c cover all 365
+days. Here a day is **feasible** if no stop is late at all and no van runs flat. That is stricter than exp2's *good
+day*, which allows up to 5 minutes' lateness, so the shares below are much lower than exp2's.
+
+**Feasible days** (tree / ring):
+
+| Mode | 400 | 600 | 800 | 1000 |
+|---|---|---|---|---|
+| 1a terrain | 67.2% / 64.1% | 54.7% / 54.1% | 53.1% / 48.1% | 41.6% / 42.5% |
+| 1b weather | 73.3% / 76.0% | 73.4% / 70.8% | 73.1% / 72.7% | 69.5% / 67.4% |
+| 1c terrain and weather | 50.6% / 49.3% | 42.4% / 39.6% | 39.2% / 37.4% | 29.3% / 29.6% |
+
+- **Flatland plans get more fragile as stores are added, and terrain drives it.** From 400 to 1000 stores:
+  - Terrain-only feasibility falls by about 25 points; weather-only by only 4–8.
+  - Each van makes more stops in a tighter schedule, and many added customers share a site with overlapping windows.
+  - That leaves less slack, so the minutes added by hills push a stop past its window.
+- **The failures stay small.** On a failing 1c day the median is 2–3 late stops and 2–3 minutes' total lateness, about
+  1% of stops, at every size.
+- **Battery is not the constraint.** No van runs flat at 600–1000 stores.
+  - Days with a van below the 20% reserve fall from 4–5% (1c, 400) to 0.5–2% (1000).
+  - The larger fleets mean shorter routes.
+- **The ring changes almost nothing.** It is within a few points of the tree everywhere, as at 400.
+- **The 2-series is noisy.** In 1c the 1-series falls steadily (tree 45% → 26%), while the 2-series swings between
+  sizes (tree 60%, 37%, 46%, 34%). There are only six 2-series benchmarks, each with long routes.
 - `exp2`: **re-planning for terrain and weather**. For each benchmark and city, starting from the
   flatland baseline with its fleet, re-plans under each model with the same extra iterations and
   seed, then judges every plan under the city's terrain and real weather on all 365 days:
@@ -65,7 +92,7 @@ solver/
 
 #### exp2 results (ring network, December 2026)
 
-Phase 1 on all 48 benchmarks × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
+Phase 1 on all 96 benchmarks (100 to 1000 stores) × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
 pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc201, rc204). A
 **good day** has no stop more than 5 minutes late and no van below the 20% reserve.
 
@@ -76,13 +103,17 @@ pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc20
 | 100 | 92.7% | 92.5% | 92.7% | 96.4% | **97.4%** |
 | 200 | 91.3% | 91.3% | 91.4% | 95.4% | **96.6%** |
 | 400 | 90.8% | 90.5% | 90.8% | 93.5% | **95.3%** |
+| 600 | 93.2% | 93.2% | 93.2% | 94.4% | **95.4%** |
+| 800 | 93.5% | 93.4% | 93.6% | 94.3% | **95.1%** |
+| 1000 | 92.1% | 92.1% | 92.3% | 93.6% | **94.6%** |
 
 - **Weather is what matters.**
   - Extra search on flatland (F+) gains nothing, and planning for hills alone (T) almost nothing.
   - Weather alone (W) gets most of the gain, and adding hills (TW) adds 1–2 points more.
-- **TW cuts days with a van below the reserve from about 4.6% to 1.6%** at every size.
+- **TW cuts days with a van below the reserve from about 4.6% to 1.6%** at 100–400 stores. From 600 up the
+  larger fleets mean shorter routes, and those days are already rarer (1–2% for F0, under 1% for TW).
   - Days 5–30 minutes late fall by between a third and two thirds.
-  - The cost is 0.5–1.5% more distance, at about the same energy.
+  - The cost is 0.5–1.5% more distance, at about the same energy, at every size.
 - **Long-route layouts gain most.**
   - R2 at 400 stores: 76% → 92% good days.
   - RC2 at 400 stores: 91% → 97%.
@@ -101,6 +132,23 @@ pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc20
 | 100 | 76% | 72% | 98% |
 | 200 | 64% | 65% | 93% |
 | 400 | 53% | 50% | 73% |
+| 600 | 53% | 55% | 76% |
+| 800 | 54% | 56% | 71% |
+| 1000 | 48% | 51% | 71% |
+
+**From 600 stores up, re-planning gains about half as much** (TW over F0: +1.6 to +2.5 points, against
++4.7 to +5.3 at 100–400).
+- **C1 gains nothing:** TW equals F0 (about 88.5%) at 600, 800 and 1000. Every model returns the baseline
+  almost unchanged, as c109_400 did.
+- **R1 and RC1** are already at about 98%. **R2 and RC2** still gain 6–7 points (R2 at 600: 87% → 95%).
+- **Late days grow with size, and TW removes fewer of them.** Days 5–30 minutes late go from 2.7% → 0.9%
+  (F0 → TW) at 100 stores to 5.9% → 4.6% at 1000.
+- **The likely cause is the fixed budget.** 20,000 iterations is 20–33 per customer at 600–1000 stores,
+  against 200 at 100. More search helped C1 at 400, so the next test is to re-run the larger sizes with more
+  iterations.
+- **Search time grows steeply.** A whole city job (every plan, with recovery) at 1000 stores takes 15–65 min
+  for R1 and RC1, about 45 min for C1, and 3½–5 h for R2 and RC2. All 960 jobs at 600–1000 stores took about
+  52 h on 18 cores.
 
 Flatland plans often cannot be rescued by adding vans. On c107 the lateness comes from rain lengthening
 stops, which only a plan that sees the weather avoids.
@@ -141,7 +189,7 @@ The summary's `start` column says which (`solomon` or `random`). Every published
 feasible in this model on the flat complete graph, at exactly Solomon's distance × 50 m,
 because travel here is never slower than Solomon's one unit per minute.
 
-The extended benchmarks (`<benchmark>_200`, `_400`, from dataprep `extend.py`; each size contains
+The extended benchmarks (`<benchmark>_200`, `_400`, `_600`, `_800`, `_1000`, from dataprep `extend.py`; each size contains
 the one before) have no published solutions. They warm-start from the previous size's baseline
 (`r101` for `r101_200`, `r101_200` for `r101_400`):
 - its routes are kept as they are;
@@ -150,7 +198,7 @@ the one before) have no published solutions. They warm-start from the previous s
   5 more attempts.
 
 The start file is `extended_start.txt` and the `start` column names the previous benchmark. So run
-the sizes in order: 100, then 200, then 400.
+the sizes in order: 100, 200, 400, 600, 800, then 1000.
 
 ## Building
 
@@ -225,9 +273,15 @@ committed; generate the others with `dataprep/`.
 - [ ] Choose the experiment and its parameters from the command line or a config file, not constructors
 - [ ] Tidy: remove `using namespace std` from headers and `<bits/stdc++.h>` from `Route.hpp`
 - [ ] Add tests (e.g. a small instance with a known route cost)
-- [ ] 600-, 800- and 1000-store instances (dataprep `extend.py --on-road 100 --repeat 100`): add 600, 800 and 1000 to `sizes` in
-  `experiments/Benchmarks.hpp`, then run exp0 (each warm-started from the previous size) and exp1 on them.
-  Raw grid coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
+- [x] 600-, 800- and 1000-store instances (dataprep `extend.py --on-road 100 --repeat 100`): sizes added to
+  `experiments/Benchmarks.hpp`, and exp0 run on both networks, each size warm-started from the previous one. All 96
+  baselines are clean on their first fleet; a 1000-store benchmark takes about 2 h at 250,000 iterations. Raw grid
+  coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
+- [x] exp1 on the 600-, 800- and 1000-store baselines, on both networks (see
+  [exp1 results by size](#exp1-results-by-size-december-2026)).
+- [x] exp2 phase 1 on the 600-, 800- and 1000-store benchmarks (see
+  [exp2 results](#exp2-results-ring-network-december-2026)).
+- [ ] Re-run exp2 at 600–1000 stores with more iterations, to test whether the budget limits re-planning there.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the

@@ -22,15 +22,23 @@ penalties for late arrival, exceeding capacity and running below a 20% battery r
 - **Flatland plans struggle in real cities.** Baselines solved on flat ground at 20 °C, then re-simulated
   in 20 UK cities over a year of real weather (exp1), miss time windows or run a van below the battery
   reserve on a substantial share of days.
+- **They get more fragile as stores are added, mostly because of terrain.** With terrain and weather
+  together, the share of days with nothing late falls from about 50% at 400 stores to 29% at 1000. Each
+  failure stays small, though: typically 2–3 stops a few minutes late. Vans never run flat.
 - **Planning for the weather fixes most of it** (exp2).
-  - Plans scored across a year of the city's weather raise the share of good days from 91–93% to 95–97%.
+  - Plans scored across a year of the city's weather raise the share of good days from 91–93% to 95–97%
+    at 100–400 stores.
   - Days with a van below the reserve fall from about 4.6% to 1.6%.
   - The cost is about 1% more distance.
+- **At 600–1000 stores re-planning gains about half as much** (+1.6 to +2.5 points, to about 95%). The
+  clustered C1 layouts do not move at all. At 20,000 iterations the search averages only 20–33 per customer at
+  these sizes, so the budget is the likely limit.
 - **Terrain alone and extra search change almost nothing.**
 - **One plan for the year is enough.** It comes close to a plan made with a perfect forecast of each day,
   and monthly plans do no better.
 
-Details in [solver/README.md](solver/README.md#exp2-results-ring-network-december-2026).
+Details in [solver/README.md](solver/README.md#exp1-results-by-size-december-2026) (exp1 by size) and
+[solver/README.md](solver/README.md#exp2-results-ring-network-december-2026) (exp2).
 
 ## Repository layout
 

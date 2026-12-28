@@ -21,7 +21,7 @@ struct Benchmark {
 // the previous size has no baseline to start from (see exp0).
 inline const std::vector<int>& extendedSizes()
 {
-    static const std::vector<int> sizes = {200, 400};
+    static const std::vector<int> sizes = {200, 400, 600, 800, 1000};
     return sizes;
 }
 
