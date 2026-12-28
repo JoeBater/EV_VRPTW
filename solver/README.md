@@ -92,7 +92,7 @@ day*, which allows up to 5 minutes' lateness, so the shares below are much lower
 
 #### exp2 results (ring network, December 2026)
 
-Phase 1 on all 48 benchmarks × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
+Phase 1 on all 96 benchmarks (100 to 1000 stores) × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
 pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc201, rc204). A
 **good day** has no stop more than 5 minutes late and no van below the 20% reserve.
 
@@ -103,13 +103,17 @@ pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc20
 | 100 | 92.7% | 92.5% | 92.7% | 96.4% | **97.4%** |
 | 200 | 91.3% | 91.3% | 91.4% | 95.4% | **96.6%** |
 | 400 | 90.8% | 90.5% | 90.8% | 93.5% | **95.3%** |
+| 600 | 93.2% | 93.2% | 93.2% | 94.4% | **95.4%** |
+| 800 | 93.5% | 93.4% | 93.6% | 94.3% | **95.1%** |
+| 1000 | 92.1% | 92.1% | 92.3% | 93.6% | **94.6%** |
 
 - **Weather is what matters.**
   - Extra search on flatland (F+) gains nothing, and planning for hills alone (T) almost nothing.
   - Weather alone (W) gets most of the gain, and adding hills (TW) adds 1–2 points more.
-- **TW cuts days with a van below the reserve from about 4.6% to 1.6%** at every size.
+- **TW cuts days with a van below the reserve from about 4.6% to 1.6%** at 100–400 stores. From 600 up the
+  larger fleets mean shorter routes, and those days are already rarer (1–2% for F0, under 1% for TW).
   - Days 5–30 minutes late fall by between a third and two thirds.
-  - The cost is 0.5–1.5% more distance, at about the same energy.
+  - The cost is 0.5–1.5% more distance, at about the same energy, at every size.
 - **Long-route layouts gain most.**
   - R2 at 400 stores: 76% → 92% good days.
   - RC2 at 400 stores: 91% → 97%.
@@ -128,6 +132,23 @@ pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc20
 | 100 | 76% | 72% | 98% |
 | 200 | 64% | 65% | 93% |
 | 400 | 53% | 50% | 73% |
+| 600 | 53% | 55% | 76% |
+| 800 | 54% | 56% | 71% |
+| 1000 | 48% | 51% | 71% |
+
+**From 600 stores up, re-planning gains about half as much** (TW over F0: +1.6 to +2.5 points, against
++4.7 to +5.3 at 100–400).
+- **C1 gains nothing:** TW equals F0 (about 88.5%) at 600, 800 and 1000. Every model returns the baseline
+  almost unchanged, as c109_400 did.
+- **R1 and RC1** are already at about 98%. **R2 and RC2** still gain 6–7 points (R2 at 600: 87% → 95%).
+- **Late days grow with size, and TW removes fewer of them.** Days 5–30 minutes late go from 2.7% → 0.9%
+  (F0 → TW) at 100 stores to 5.9% → 4.6% at 1000.
+- **The likely cause is the fixed budget.** 20,000 iterations is 20–33 per customer at 600–1000 stores,
+  against 200 at 100. More search helped C1 at 400, so the next test is to re-run the larger sizes with more
+  iterations.
+- **Search time grows steeply.** A whole city job (every plan, with recovery) at 1000 stores takes 15–65 min
+  for R1 and RC1, about 45 min for C1, and 3½–5 h for R2 and RC2. All 960 jobs at 600–1000 stores took about
+  52 h on 18 cores.
 
 Flatland plans often cannot be rescued by adding vans. On c107 the lateness comes from rain lengthening
 stops, which only a plan that sees the weather avoids.
@@ -168,7 +189,7 @@ The summary's `start` column says which (`solomon` or `random`). Every published
 feasible in this model on the flat complete graph, at exactly Solomon's distance × 50 m,
 because travel here is never slower than Solomon's one unit per minute.
 
-The extended benchmarks (`<benchmark>_200`, `_400`, from dataprep `extend.py`; each size contains
+The extended benchmarks (`<benchmark>_200`, `_400`, `_600`, `_800`, `_1000`, from dataprep `extend.py`; each size contains
 the one before) have no published solutions. They warm-start from the previous size's baseline
 (`r101` for `r101_200`, `r101_200` for `r101_400`):
 - its routes are kept as they are;
@@ -177,7 +198,7 @@ the one before) have no published solutions. They warm-start from the previous s
   5 more attempts.
 
 The start file is `extended_start.txt` and the `start` column names the previous benchmark. So run
-the sizes in order: 100, then 200, then 400.
+the sizes in order: 100, 200, 400, 600, 800, then 1000.
 
 ## Building
 
@@ -258,7 +279,9 @@ committed; generate the others with `dataprep/`.
   coordinates can now be fractional; the solver reads only the whole-metre `scaled_x/scaled_y`.
 - [x] exp1 on the 600-, 800- and 1000-store baselines, on both networks (see
   [exp1 results by size](#exp1-results-by-size-december-2026)).
-- [ ] exp2 on the 600-, 800- and 1000-store benchmarks.
+- [x] exp2 phase 1 on the 600-, 800- and 1000-store benchmarks (see
+  [exp2 results](#exp2-results-ring-network-december-2026)).
+- [ ] Re-run exp2 at 600–1000 stores with more iterations, to test whether the budget limits re-planning there.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the
