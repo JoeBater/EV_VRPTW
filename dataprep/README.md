@@ -123,74 +123,16 @@ Outputs: the raw instances in `data/raw/extended/<benchmark>_<customers>.csv` (f
 the trees in `data/processed/mst/`. The pipeline then writes the city files
 `instances/<City>/<City>_5_r101_200.csv` and `edge_profiles/<City>_5_r101_200.csv`.
 
-### 600, 800 and 1000 stores: stores on existing roads and repeat customers
+### 600, 800 and 1000 stores (archived)
 
-The 600 round adds no new roads. It fills in the 400 layout instead:
-
-```bash
-PYTHONPATH=src python -m ev_vrptw_dataprep.extend --base r101_400 \
-    --benchmarks r101_400 r104_400 r105_400 r204_400 r205_400 r208_400 --on-road 100 --repeat 100 --seed 1
-# likewise --base c107_400 (c107 c108 c109) and --base rc101_400 (rc101 ... rc207)
-```
-
-- **Stores on roads (sites 401–500 for R and RC).**
-  - Each sits on an interior ~100 m elevation checkpoint of a 400 tree road: a point the pipeline already samples, so its terrain is known.
-  - Checkpoints are drawn without replacement and must be on land in every city.
-  - A store splits its road: u–v becomes u–s–v, or a chain if several stores share a road. Every road stays exactly where it was.
-- **If a layout has too few checkpoints, it uses them all and the rest become repeat customers.**
-  - The road network never grows.
-  - The C layouts' 400 roads are short and have only 79 checkpoints, so C gets 79 stores on roads (sites 401–479) and 121 repeat customers (480–600).
-  - R and RC get 100 of each.
-- **Repeat customers (sites 501–600 for R and RC; 480–600 for C).**
-  - Each is a second customer at a different existing store, joined to it by a road of length 0.
-  - Its demand, service time and window come from a random donor, as above. The window may overlap the first customer's.
-- **Ring roads are left alone.** No store is placed on one.
-  - Each 600 ring network (`network/<benchmark>_600_ring.txt`) is the 400's ring, with the same junctions, ring and spurs, around the 600 tree. Junction ids are shifted to follow the sites.
-  - The file starts `# ring kept from <base>`, and the pipeline never regenerates such a file.
-- **Coordinates can be fractional.** Stores on roads have grid coordinates with up to 4 decimals in the raw file. The city files' `scaled_x`/`scaled_y` are whole metres, as before.
-  - Each split road is re-sampled at ~100 m as usual, so its sample points can shift slightly.
-- The first 401 rows are the 400 file's, unchanged. Then run the pipeline on the new names, for example `--benchmarks r101_600`, with `--network mst` and `--network ring`.
-
-**800 stores** repeat the round on the 600 layouts (`--base r101_600 --benchmarks r101_600 ... --on-road 100 --repeat 100 --seed 1`, and likewise for c107_600 and rc101_600):
-- Checkpoints come from the 600 tree, whose split roads are re-sampled. Each split loses about one checkpoint, so fewer are left:
-
-  | Family | Stores at checkpoints | Repeat customers |
-  |---|---|---|
-  | R | 84 (all) | 116 |
-  | C | 0 (its split roads are all under 200 m) | 200 |
-  | RC | 100 of 143 | 100 |
-
-- Repeat customers are drawn from all 600 earlier sites, so some join a point that already has two customers or more. In c107_800 up to 8 customers share one point.
-- The ring is the 600's, which is the 400's, again with junction ids shifted. The first 601 rows are the 600 file's.
-
-**1000 stores** repeat it once more on the 800 layouts (`--base r101_800 ...`):
-- Only RC has checkpoints left. R and C have none, so their 200 new customers are all repeats.
-
-  | Family | Stores at checkpoints | Repeat customers |
-  |---|---|---|
-  | R | 0 | 200 |
-  | C | 0 | 200 |
-  | RC | 43 (all) | 157 |
-
-- Customers now share points heavily. r101_1000 has 1000 customers at 566 points (up to 7 at one), c107_1000 has 415 points (up to 10 at one), and rc101_1000 has 625 points (up to 7).
-- Any further round would add only repeat customers.
-
-**Road lines (added 2026-12-28).** Splitting a road changed its speed in the solver, which sets speed
-by edge length: a 5.5 km road at 55 km/h became two 35 km/h pieces. Each split layout's tree file and
-kept ring now end with road lines, `R u0 v0 : s1 s2 ...`: the stores along the original 400 road u0–v0,
-in order from u0. The solver gives every piece the whole road's speed. The pipeline samples the whole
-road, as for the 400, and cuts each piece's profile from it, so the pieces add up to the road's length
-and climb exactly. It also reads each store's elevation off that profile. Sites, windows and edges are
-unchanged. To add the lines to layouts grown by `--on-road`:
-
-```bash
-PYTHONPATH=src python -m ev_vrptw_dataprep.extend --add-roads 400 --benchmarks r101_600 r101_800 r101_1000 ...
-```
+The first set at these sizes put new stores on the ~100 m elevation checkpoints, which ran out (C had none
+left at 800). It was retired on 2026-12-29 and moved to `data/archive/stores_100m/`, whose README records
+how it was made. `extend.py --on-road` (without `--interpolate`) and `--add-roads` still build it.
 
 ### 600i, 800i and 1000i stores: stores anywhere on a road
 
-A second, parallel set grown from the same 400s. It avoids the two problems of the checkpoint rounds:
-checkpoints run out, and splitting a road changed its speed.
+The set used from 600 stores up, grown from the 400s. It avoids the two problems of the archived checkpoint
+rounds: checkpoints run out, and splitting a road changed its speed.
 
 ```bash
 PYTHONPATH=src python -m ev_vrptw_dataprep.extend --interpolate --base r101_400 \
@@ -206,14 +148,18 @@ PYTHONPATH=src python -m ev_vrptw_dataprep.extend --interpolate --base r101_400 
   - Each store must be at least 5 m from any other node on the same road: its ends and its other stores.
   - Both ~100 m samples around the point must be on land in every city.
   - Raw coordinates are exact, written to 4 decimals.
-- **Repeat customers (the other 100):** as in the checkpoint rounds.
+- **Repeat customers (the other 100).** Each is a second customer at a different existing store, joined to it
+  by a road of length 0. Its demand, service time and window come from a random donor, as above.
 - **Roads keep their speed and their profile.**
-  - Each split road gets a road line, as above.
+  - Each split road gets a road line, `R u0 v0 : s1 s2 ...`: the stores along the original 400 road u0–v0,
+    in order from u0. The solver gives every piece the whole road's speed. The pipeline samples the whole
+    road, as for the 400, and cuts each piece's profile from it, so the pieces add up to the road's length
+    and climb exactly.
   - Each store's elevation is interpolated along the road's existing ~100 m profile. There are no new
     DEM lookups.
 - **Ring:** kept from the 400, with ids shifted, and the road lines copied in.
 - Names end in `i`, for interpolated (`r101_600i`). Each round's first rows are the previous round's
-  file. The seed stream is separate from the checkpoint rounds'.
+  file. The seed stream is separate from the archived checkpoint rounds'.
 - With seed 1, each round rejected 3–22 draws for being within 5 m of another node, and none for water.
 
 ## Ring road

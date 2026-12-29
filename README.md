@@ -23,7 +23,8 @@ penalties for late arrival, exceeding capacity and running below a 20% battery r
 
 > These come from the vehicle model in use until 2026-12-28, which charged a stop and start at every
 > node a van passed. Every experiment is being re-run under the corrected model (a van stops only at
-> the stores it visits, with 40 m ramps), and these findings will be updated.
+> the stores it visits, with 40 m ramps), and these findings will be updated. The 600–1000-store figures
+> are on the first expansion set, now archived; the re-runs use the interpolated 600i–1000i set.
 
 - **Flatland plans struggle in real cities.** Baselines solved on flat ground at 20 °C, then re-simulated
   in 20 UK cities over a year of real weather (exp1), miss time windows or run a van below the battery

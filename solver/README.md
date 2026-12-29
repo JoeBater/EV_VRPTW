@@ -46,7 +46,9 @@ solver/
 
 > **Previous vehicle model.** These numbers come from the model in use until 2026-12-28, which charged a
 > stop and start at every node a van passed and had no 40 m ramps (see [Energy model](#energy-model)).
-> They will be replaced after the re-runs; the old results are archived in
+> The 600–1000 rows are on the first expansion set (stores on 100 m checkpoints), since archived in
+> `data/archive/stores_100m/`; the re-runs use the interpolated 600i–1000i set instead. They will be
+> replaced after the re-runs; the old results are archived in
 > `results/solutions/archive_2026-12-28_pre_stop_model/`.
 
 These cover all 16 benchmarks at 400 to 1000 stores, on both networks and in all 20 cities. 1b and 1c cover all 365
@@ -99,7 +101,9 @@ day*, which allows up to 5 minutes' lateness, so the shares below are much lower
 
 > **Previous vehicle model.** These numbers come from the model in use until 2026-12-28, which charged a
 > stop and start at every node a van passed and had no 40 m ramps (see [Energy model](#energy-model)).
-> They will be replaced after the re-runs; the old results are archived in
+> The 600–1000 rows are on the first expansion set (stores on 100 m checkpoints), since archived in
+> `data/archive/stores_100m/`; the re-runs use the interpolated 600i–1000i set instead. They will be
+> replaced after the re-runs; the old results are archived in
 > `results/solutions/archive_2026-12-28_pre_stop_model/`.
 
 Phase 1 on all 96 benchmarks (100 to 1000 stores) × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
@@ -199,9 +203,8 @@ The summary's `start` column says which (`solomon` or `random`). Every published
 feasible in this model on the flat complete graph, at exactly Solomon's distance × 50 m,
 because travel here is never slower than Solomon's one unit per minute.
 
-The extended benchmarks (`<benchmark>_200`, `_400`, `_600`, `_800`, `_1000`, and the interpolated
-`_600i`, `_800i`, `_1000i`, from dataprep `extend.py`; each size contains
-the one before) have no published solutions. They warm-start from the previous size's baseline
+The extended benchmarks (`<benchmark>_200`, `_400`, and the interpolated `_600i`, `_800i`, `_1000i`,
+from dataprep `extend.py`; each size contains the one before) have no published solutions. They warm-start from the previous size's baseline
 (`r101` for `r101_200`, `r101_200` for `r101_400`):
 - its routes are kept as they are;
 - the stores added since are split by angle around the depot into extra vehicles;
@@ -209,8 +212,9 @@ the one before) have no published solutions. They warm-start from the previous s
   5 more attempts.
 
 The start file is `extended_start.txt` and the `start` column names the previous benchmark. So run
-the sizes in order: 100, 200, 400, 600, 800, then 1000. The interpolated series starts from the
-400s (`r101_400` for `r101_600i`, `r101_600i` for `r101_800i`).
+the sizes in order: 100, 200, 400, 600i, 800i, then 1000i (`r101_400` for `r101_600i`, `r101_600i` for
+`r101_800i`). The first 600–1000 set (`_600`, `_800`, `_1000`, stores on 100 m checkpoints) was retired on
+2026-12-29 and is no longer a benchmark; its files are in `data/archive/stores_100m/`.
 
 ## Building
 
@@ -293,7 +297,7 @@ committed; generate the others with `dataprep/`.
   [exp1 results by size](#exp1-results-by-size-december-2026)).
 - [x] exp2 phase 1 on the 600-, 800- and 1000-store benchmarks (see
   [exp2 results](#exp2-results-ring-network-december-2026)).
-- [ ] Re-run exp2 at 600–1000 stores with more iterations, to test whether the budget limits re-planning there.
+- [ ] Re-run exp2 at 600i–1000i stores with more iterations, to test whether the budget limits re-planning there.
 - [x] **Stop-and-go only at visited stores** (2026-12-28). The impulse at every passed node is gone, 40 m
   ramps are added at each visited stop, and split roads keep their speed (road lines). See
   [Energy model](#energy-model). The old-model results are archived.
@@ -301,7 +305,8 @@ committed; generate the others with `dataprep/`.
   - exp0 and exp0a;
   - exp1;
   - exp2 phase 1 on all sizes, with phases 2 and 3 on the pilot;
-  - on both networks, for both the 600–1000 set and the interpolated 600i–1000i set.
+  - on both networks, at 100–400 stores and on the interpolated 600i–1000i set (the first 600–1000 set
+    is archived).
   Then rewrite the results sections.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
