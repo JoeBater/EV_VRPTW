@@ -10,7 +10,8 @@ from ev_vrptw_dataprep.pipeline import load_solomon, read_tree, ring_network_pat
 from ev_vrptw_dataprep.ring import read_network, ring_kept
 
 PATHS = Paths.default()
-EXTENDED = sorted(p.stem for p in PATHS.extended_dir.glob("*.csv"))
+ALL_EXTENDED = sorted(p.stem for p in PATHS.extended_dir.glob("*.csv"))
+EXTENDED = [n for n in ALL_EXTENDED if not n.endswith("i")]      # 600i...: test_interpolate.py
 DENSE    = [n for n in EXTENDED if int(n.split("_")[1]) >= 600]   # stores on roads + repeat customers
 SPURRED  = [n for n in EXTENDED if n not in DENSE]       # one new road per new store
 
@@ -38,8 +39,8 @@ def test_extended_instance(name):
         seen.add(v)
 
 
-@pytest.mark.skipif(not EXTENDED, reason="no extended instances generated")
-@pytest.mark.parametrize("name", EXTENDED)
+@pytest.mark.skipif(not ALL_EXTENDED, reason="no extended instances generated")
+@pytest.mark.parametrize("name", ALL_EXTENDED)
 def test_new_windows_feasible(name):
     """Every new store can be served inside its window and the vehicle can get home."""
     ext    = load_solomon(PATHS.extended_dir / f"{name}.csv")

@@ -175,6 +175,47 @@ PYTHONPATH=src python -m ev_vrptw_dataprep.extend --base r101_400 \
 - Customers now share points heavily. r101_1000 has 1000 customers at 566 points (up to 7 at one), c107_1000 has 415 points (up to 10 at one), and rc101_1000 has 625 points (up to 7).
 - Any further round would add only repeat customers.
 
+**Road lines (added 2026-12-28).** Splitting a road changed its speed in the solver, which sets speed
+by edge length: a 5.5 km road at 55 km/h became two 35 km/h pieces. Each split layout's tree file and
+kept ring now end with road lines, `R u0 v0 : s1 s2 ...`: the stores along the original 400 road u0–v0,
+in order from u0. The solver gives every piece the whole road's speed. The pipeline samples the whole
+road, as for the 400, and cuts each piece's profile from it, so the pieces add up to the road's length
+and climb exactly. It also reads each store's elevation off that profile. Sites, windows and edges are
+unchanged. To add the lines to layouts grown by `--on-road`:
+
+```bash
+PYTHONPATH=src python -m ev_vrptw_dataprep.extend --add-roads 400 --benchmarks r101_600 r101_800 r101_1000 ...
+```
+
+### 600i, 800i and 1000i stores: stores anywhere on a road
+
+A second, parallel set grown from the same 400s. It avoids the two problems of the checkpoint rounds:
+checkpoints run out, and splitting a road changed its speed.
+
+```bash
+PYTHONPATH=src python -m ev_vrptw_dataprep.extend --interpolate --base r101_400 \
+    --benchmarks r101_400 r104_400 r105_400 r204_400 r205_400 r208_400 --on-road 100 --repeat 100 --seed 1
+# then --base r101_600i --benchmarks r101_600i ..., and --base r101_800i ...; likewise c107 and rc101
+```
+
+- **Stores on roads (the first 100 new sites of each round).**
+  - Each is a random point on a road: the road is chosen by length, then the point uniformly along it.
+    So stores are spread evenly over the network's length, and they never run out.
+  - A road is an edge of the 400 tree with non-zero length. It keeps its identity in later rounds, however
+    many stores it gains. Ring and spur roads are never used.
+  - Each store must be at least 5 m from any other node on the same road: its ends and its other stores.
+  - Both ~100 m samples around the point must be on land in every city.
+  - Raw coordinates are exact, written to 4 decimals.
+- **Repeat customers (the other 100):** as in the checkpoint rounds.
+- **Roads keep their speed and their profile.**
+  - Each split road gets a road line, as above.
+  - Each store's elevation is interpolated along the road's existing ~100 m profile. There are no new
+    DEM lookups.
+- **Ring:** kept from the 400, with ids shifted, and the road lines copied in.
+- Names end in `i`, for interpolated (`r101_600i`). Each round's first rows are the previous round's
+  file. The seed stream is separate from the checkpoint rounds'.
+- With seed 1, each round rejected 3–22 draws for being within 5 m of another node, and none for water.
+
 ## Ring road
 
 `ring.py` adds a ring road outside a layout's sites, so vans can go round town instead of only

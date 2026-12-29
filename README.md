@@ -14,10 +14,16 @@ route depends on:
 - **Speed and acceleration**: the speed profile for each leg length, plus acceleration impulses
 - **Weather**: HVAC draw that depends on temperature; rain affects speed and service times
 
+A van stops and pulls away only at the stores it visits, ramping over 40 m at each end of a leg.
+
 Solutions are found with **Large Neighbourhood Search** (destroy/repair plus 2-opt), with
 penalties for late arrival, exceeding capacity and running below a 20% battery reserve.
 
 ## Findings so far
+
+> These come from the vehicle model in use until 2026-12-28, which charged a stop and start at every
+> node a van passed. Every experiment is being re-run under the corrected model (a van stops only at
+> the stores it visits, with 40 m ramps), and these findings will be updated.
 
 - **Flatland plans struggle in real cities.** Baselines solved on flat ground at 20 °C, then re-simulated
   in 20 UK cities over a year of real weather (exp1), miss time windows or run a van below the battery

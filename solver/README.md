@@ -44,6 +44,11 @@ solver/
 
 #### exp1 results by size (December 2026)
 
+> **Previous vehicle model.** These numbers come from the model in use until 2026-12-28, which charged a
+> stop and start at every node a van passed and had no 40 m ramps (see [Energy model](#energy-model)).
+> They will be replaced after the re-runs; the old results are archived in
+> `results/solutions/archive_2026-12-28_pre_stop_model/`.
+
 These cover all 16 benchmarks at 400 to 1000 stores, on both networks and in all 20 cities. 1b and 1c cover all 365
 days. Here a day is **feasible** if no stop is late at all and no van runs flat. That is stricter than exp2's *good
 day*, which allows up to 5 minutes' lateness, so the shares below are much lower than exp2's.
@@ -91,6 +96,11 @@ day*, which allows up to 5 minutes' lateness, so the shares below are much lower
   model in `analysis/costs.py`.
 
 #### exp2 results (ring network, December 2026)
+
+> **Previous vehicle model.** These numbers come from the model in use until 2026-12-28, which charged a
+> stop and start at every node a van passed and had no 40 m ramps (see [Energy model](#energy-model)).
+> They will be replaced after the re-runs; the old results are archived in
+> `results/solutions/archive_2026-12-28_pre_stop_model/`.
 
 Phase 1 on all 96 benchmarks (100 to 1000 stores) × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
 pilot of 8 benchmarks with 100 stores (c107, r101, r204, r205, r208, rc105, rc201, rc204). A
@@ -189,7 +199,8 @@ The summary's `start` column says which (`solomon` or `random`). Every published
 feasible in this model on the flat complete graph, at exactly Solomon's distance × 50 m,
 because travel here is never slower than Solomon's one unit per minute.
 
-The extended benchmarks (`<benchmark>_200`, `_400`, `_600`, `_800`, `_1000`, from dataprep `extend.py`; each size contains
+The extended benchmarks (`<benchmark>_200`, `_400`, `_600`, `_800`, `_1000`, and the interpolated
+`_600i`, `_800i`, `_1000i`, from dataprep `extend.py`; each size contains
 the one before) have no published solutions. They warm-start from the previous size's baseline
 (`r101` for `r101_200`, `r101_200` for `r101_400`):
 - its routes are kept as they are;
@@ -198,7 +209,8 @@ the one before) have no published solutions. They warm-start from the previous s
   5 more attempts.
 
 The start file is `extended_start.txt` and the `start` column names the previous benchmark. So run
-the sizes in order: 100, 200, 400, 600, 800, then 1000.
+the sizes in order: 100, 200, 400, 600, 800, then 1000. The interpolated series starts from the
+400s (`r101_400` for `r101_600i`, `r101_600i` for `r101_800i`).
 
 ## Building
 
@@ -282,6 +294,15 @@ committed; generate the others with `dataprep/`.
 - [x] exp2 phase 1 on the 600-, 800- and 1000-store benchmarks (see
   [exp2 results](#exp2-results-ring-network-december-2026)).
 - [ ] Re-run exp2 at 600–1000 stores with more iterations, to test whether the budget limits re-planning there.
+- [x] **Stop-and-go only at visited stores** (2026-12-28). The impulse at every passed node is gone, 40 m
+  ramps are added at each visited stop, and split roads keep their speed (road lines). See
+  [Energy model](#energy-model). The old-model results are archived.
+- [ ] **Re-run everything under the new vehicle model**:
+  - exp0 and exp0a;
+  - exp1;
+  - exp2 phase 1 on all sizes, with phases 2 and 3 on the pilot;
+  - on both networks, for both the 600–1000 set and the interpolated 600i–1000i set.
+  Then rewrite the results sections.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the
@@ -372,11 +393,25 @@ DEM is a surface model that includes buildings and trees):
   Climbing draws it from the battery through a 0.9-efficient drivetrain. Descending first
   offsets the level-road losses; any surplus is regenerated at 0.6 efficiency (halved above
   2 mm/h of rain), or lost to the friction brakes with `--no-regen`.
-- **Acceleration**: `½·m·v²` at the start of each MST edge after a stop.
+- **Acceleration**: `½·m·v²` once per leg, when the van pulls away from the stop it has just left.
 - **Parked**: HVAC draw, by temperature band, while waiting or serving.
 
-Speed comes from the edge length band (25/35/55 km/h) on town roads, or the arterial speed on the
-ring road and its links (60 km/h, `--ring-speed`), slowed by gradient, rain and load.
+**Stops.** A van stops and pulls away only at the stores it visits (and the depot). It drives past
+every other store and junction at the road's speed, with no extra impulse. It ramps up over the
+first 40 m of each leg and brakes over the last 40 m, both at half the road's speed (the average of a
+uniform acceleration from, or deceleration to, standstill). A leg shorter than 80 m ramps over each
+half. Braking recovers nothing beyond the gravity regen above. The search's leg-time estimate
+(`legMinutes`) includes the ramps. Until 2026-12-28 the model charged the impulse at the start of
+**every** edge, so passing a store cost a stop and start, and had no ramps.
+`Route::setPassImpulse(true)` and `Route::setStopRamp(0)` reproduce that model; with them the solver
+gives byte-identical results to the archived runs.
+
+**Speed** comes from the road's length band (25/35/55 km/h) on town roads, or the arterial speed on the
+ring road and its links (60 km/h, `--ring-speed`), slowed by gradient, rain and load. A road split by
+added stores keeps the band of its whole length. The tree and ring files list such roads as
+`R u0 v0 : s1 s2 ...` (the stores along the original road u0–v0, in order), and every piece takes
+the speed of u0–v0. Before road lines, a store on a 5.5 km road (55 km/h) split it into two 35 km/h
+pieces.
 
 On a network with loops each leg takes the **fastest** path (`--path fastest`, the default): least
 minutes with no load and no rain, over this city's grades. Rain and load slow every road alike, so

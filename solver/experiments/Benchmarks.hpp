@@ -25,6 +25,15 @@ inline const std::vector<int>& extendedSizes()
     return sizes;
 }
 
+// The interpolated series (extend.py --interpolate): <name>_<customers>i, grown from the 400s with
+// stores anywhere on a road. 600i follows r101_400, 800i follows 600i, and so on.
+inline const std::vector<int>& interpolatedSizes()
+{
+    static const std::vector<int> sizes = {600, 800, 1000};
+    return sizes;
+}
+inline const int INTERPOLATED_FROM = 400;
+
 inline const std::vector<Benchmark>& benchmarks()
 {
     static const std::vector<Benchmark> list = [] {
@@ -39,18 +48,27 @@ inline const std::vector<Benchmark>& benchmarks()
         for (int size : extendedSizes())
             for (const Benchmark& b : solomon)
                 all.push_back({b.name + "_" + std::to_string(size), b.vehicles * size / 100, b.capacity});
+        for (int size : interpolatedSizes())
+            for (const Benchmark& b : solomon)
+                all.push_back({b.name + "_" + std::to_string(size) + "i", b.vehicles * size / 100, b.capacity});
         return all;
     }();
     return list;
 }
 
-// "r101_400" -> "r101_200", "r101_200" -> "r101", "r101" -> ""
+// "r101_400" -> "r101_200", "r101_200" -> "r101", "r101" -> "";
+// "r101_800i" -> "r101_600i", "r101_600i" -> "r101_400"
 inline std::string previousSize(const std::string& name)
 {
     size_t underscore = name.rfind('_');
     if (underscore == std::string::npos) return "";
     int size = std::stoi(name.substr(underscore + 1));
     std::string root = name.substr(0, underscore);
+    if (name.back() == 'i') {
+        int previous = INTERPOLATED_FROM;
+        for (int s : interpolatedSizes()) if (s < size) previous = std::max(previous, s);
+        return root + "_" + std::to_string(previous) + (previous == INTERPOLATED_FROM ? "" : "i");
+    }
     int previous = 100;
     for (int s : extendedSizes()) if (s < size) previous = std::max(previous, s);
     return previous == 100 ? root : root + "_" + std::to_string(previous);
