@@ -1,0 +1,1207 @@
+# Road network: tree plus ring road (dataprep ring.py)
+# ring kept from c108_800i
+# J id x y      junction, Solomon grid units; ids follow the sites
+# E u v class   edge, class town or arterial
+J 1001 82.917 57.906
+J 1002 73.363 86.700
+J 1003 59.088 91.543
+J 1004 16.532 91.348
+J 1005 9.655 83.716
+J 1006 15.149 56.213
+J 1007 -4.851 38.787
+J 1008 20.877 26.096
+J 1009 36.675 -0.989
+J 1010 42.217 -0.995
+J 1011 55.725 25.808
+J 1012 103.846 33.768
+E 0 615 town
+E 615 645 town
+E 645 640 town
+E 640 401 town
+E 401 20 town
+E 20 694 town
+E 694 21 town
+E 21 22 town
+E 22 23 town
+E 22 868 town
+E 868 810 town
+E 810 25 town
+E 25 877 town
+E 877 684 town
+E 684 24 town
+E 25 27 town
+E 23 430 town
+E 430 816 town
+E 816 26 town
+E 26 28 town
+E 28 896 town
+E 896 30 town
+E 27 612 town
+E 612 444 town
+E 444 648 town
+E 648 29 town
+E 0 661 town
+E 661 468 town
+E 468 818 town
+E 818 67 town
+E 67 639 town
+E 639 65 town
+E 65 666 town
+E 666 446 town
+E 446 63 town
+E 63 606 town
+E 606 837 town
+E 837 62 town
+E 62 651 town
+E 651 66 town
+E 66 69 town
+E 62 462 town
+E 462 74 town
+E 62 636 town
+E 636 609 town
+E 609 61 town
+E 61 626 town
+E 626 64 town
+E 64 602 town
+E 602 804 town
+E 804 477 town
+E 477 68 town
+E 61 844 town
+E 844 72 town
+E 68 669 town
+E 669 687 town
+E 687 678 town
+E 678 829 town
+E 829 900 town
+E 900 644 town
+E 644 40 town
+E 40 835 town
+E 835 499 town
+E 499 41 town
+E 41 42 town
+E 42 44 town
+E 44 876 town
+E 876 448 town
+E 448 45 town
+E 45 46 town
+E 45 48 town
+E 48 50 town
+E 50 850 town
+E 850 439 town
+E 439 51 town
+E 42 43 town
+E 46 416 town
+E 416 451 town
+E 451 47 town
+E 47 665 town
+E 665 494 town
+E 494 49 town
+E 49 843 town
+E 843 833 town
+E 833 52 town
+E 29 673 town
+E 673 827 town
+E 827 445 town
+E 445 690 town
+E 690 442 town
+E 442 652 town
+E 652 475 town
+E 475 867 town
+E 867 845 town
+E 845 882 town
+E 882 34 town
+E 34 36 town
+E 34 635 town
+E 635 607 town
+E 607 33 town
+E 33 894 town
+E 894 653 town
+E 653 32 town
+E 32 31 town
+E 31 814 town
+E 814 35 town
+E 36 481 town
+E 481 428 town
+E 428 39 town
+E 39 418 town
+E 418 809 town
+E 809 664 town
+E 664 38 town
+E 38 811 town
+E 811 37 town
+E 23 432 town
+E 432 456 town
+E 456 628 town
+E 628 405 town
+E 405 697 town
+E 697 10 town
+E 10 885 town
+E 885 846 town
+E 846 11 town
+E 11 8 town
+E 8 465 town
+E 465 9 town
+E 8 450 town
+E 450 6 town
+E 6 604 town
+E 604 691 town
+E 691 4 town
+E 4 3 town
+E 3 5 town
+E 3 831 town
+E 831 7 town
+E 4 625 town
+E 625 650 town
+E 650 1 town
+E 1 611 town
+E 611 2 town
+E 5 851 town
+E 851 409 town
+E 409 75 town
+E 2 812 town
+E 812 856 town
+E 856 802 town
+E 802 892 town
+E 892 98 town
+E 98 427 town
+E 427 96 town
+E 96 834 town
+E 834 95 town
+E 95 94 town
+E 94 872 town
+E 872 498 town
+E 498 699 town
+E 699 460 town
+E 460 93 town
+E 93 496 town
+E 496 92 town
+E 96 695 town
+E 695 97 town
+E 96 618 town
+E 618 474 town
+E 474 884 town
+E 884 408 town
+E 408 483 town
+E 483 99 town
+E 97 486 town
+E 486 825 town
+E 825 100 town
+E 11 830 town
+E 830 497 town
+E 497 488 town
+E 488 13 town
+E 13 419 town
+E 419 17 town
+E 17 832 town
+E 832 18 town
+E 18 449 town
+E 449 659 town
+E 659 471 town
+E 471 693 town
+E 693 883 town
+E 883 443 town
+E 443 820 town
+E 820 489 town
+E 489 421 town
+E 421 19 town
+E 19 801 town
+E 801 813 town
+E 813 15 town
+E 15 888 town
+E 888 420 town
+E 420 487 town
+E 487 16 town
+E 16 616 town
+E 616 605 town
+E 605 14 town
+E 14 12 town
+E 98 685 town
+E 685 410 town
+E 410 700 town
+E 700 826 town
+E 826 613 town
+E 613 91 town
+E 91 681 town
+E 681 89 town
+E 89 631 town
+E 631 88 town
+E 88 874 town
+E 874 807 town
+E 807 878 town
+E 878 85 town
+E 85 84 town
+E 84 668 town
+E 668 452 town
+E 452 441 town
+E 441 83 town
+E 83 643 town
+E 643 634 town
+E 634 82 town
+E 89 620 town
+E 620 87 town
+E 87 457 town
+E 457 86 town
+E 89 637 town
+E 637 632 town
+E 632 90 town
+E 68 656 town
+E 656 466 town
+E 466 440 town
+E 440 663 town
+E 663 413 town
+E 413 601 town
+E 601 881 town
+E 881 617 town
+E 617 55 town
+E 55 680 town
+E 680 469 town
+E 469 683 town
+E 683 840 town
+E 840 57 town
+E 57 662 town
+E 662 822 town
+E 822 59 town
+E 55 54 town
+E 54 824 town
+E 824 53 town
+E 53 655 town
+E 655 899 town
+E 899 56 town
+E 56 58 town
+E 58 698 town
+E 698 60 town
+E 82 880 town
+E 880 608 town
+E 608 828 town
+E 828 848 town
+E 848 890 town
+E 890 857 town
+E 857 490 town
+E 490 873 town
+E 873 842 town
+E 842 898 town
+E 898 417 town
+E 417 426 town
+E 426 495 town
+E 495 675 town
+E 675 81 town
+E 81 78 town
+E 78 76 town
+E 76 411 town
+E 411 461 town
+E 461 71 town
+E 71 423 town
+E 423 646 town
+E 646 70 town
+E 70 479 town
+E 479 73 town
+E 73 482 town
+E 482 889 town
+E 889 77 town
+E 77 638 town
+E 638 79 town
+E 79 852 town
+E 852 453 town
+E 453 80 town
+E 46 101 town
+E 52 424 town
+E 424 102 town
+E 91 402 town
+E 402 491 town
+E 491 103 town
+E 40 104 town
+E 91 686 town
+E 686 105 town
+E 80 610 town
+E 610 106 town
+E 14 107 town
+E 49 108 town
+E 3 109 town
+E 82 110 town
+E 11 696 town
+E 696 111 town
+E 47 112 town
+E 58 407 town
+E 407 864 town
+E 864 113 town
+E 88 114 town
+E 105 115 town
+E 53 454 town
+E 454 116 town
+E 75 117 town
+E 69 821 town
+E 821 118 town
+E 61 119 town
+E 9 897 town
+E 897 647 town
+E 647 120 town
+E 82 121 town
+E 57 412 town
+E 412 122 town
+E 10 865 town
+E 865 123 town
+E 76 124 town
+E 34 692 town
+E 692 125 town
+E 125 614 town
+E 614 126 town
+E 34 623 town
+E 623 127 town
+E 88 128 town
+E 20 129 town
+E 91 130 town
+E 3 847 town
+E 847 131 town
+E 10 893 town
+E 893 132 town
+E 128 133 town
+E 43 134 town
+E 9 861 town
+E 861 135 town
+E 109 136 town
+E 95 472 town
+E 472 137 town
+E 124 138 town
+E 59 139 town
+E 71 140 town
+E 92 141 town
+E 108 142 town
+E 21 143 town
+E 37 670 town
+E 670 144 town
+E 49 145 town
+E 19 146 town
+E 33 147 town
+E 87 467 town
+E 467 148 town
+E 85 149 town
+E 55 473 town
+E 473 150 town
+E 47 875 town
+E 875 151 town
+E 48 459 town
+E 459 152 town
+E 14 153 town
+E 75 154 town
+E 87 155 town
+E 12 156 town
+E 43 157 town
+E 76 158 town
+E 5 159 town
+E 117 879 town
+E 879 160 town
+E 94 161 town
+E 65 162 town
+E 86 425 town
+E 425 163 town
+E 51 858 town
+E 858 164 town
+E 11 165 town
+E 127 166 town
+E 119 167 town
+E 149 168 town
+E 155 169 town
+E 34 170 town
+E 135 171 town
+E 52 172 town
+E 134 173 town
+E 140 682 town
+E 682 819 town
+E 819 174 town
+E 23 175 town
+E 79 176 town
+E 26 177 town
+E 100 178 town
+E 126 179 town
+E 10 180 town
+E 97 853 town
+E 853 181 town
+E 16 182 town
+E 75 183 town
+E 50 184 town
+E 4 185 town
+E 30 186 town
+E 1 187 town
+E 135 188 town
+E 71 895 town
+E 895 189 town
+E 37 190 town
+E 104 191 town
+E 156 192 town
+E 20 627 town
+E 627 193 town
+E 23 194 town
+E 88 195 town
+E 172 196 town
+E 13 197 town
+E 120 198 town
+E 184 199 town
+E 176 200 town
+E 105 806 town
+E 806 201 town
+E 163 438 town
+E 438 202 town
+E 70 203 town
+E 140 204 town
+E 157 205 town
+E 189 206 town
+E 37 207 town
+E 94 208 town
+E 83 209 town
+E 177 210 town
+E 91 211 town
+E 139 212 town
+E 12 213 town
+E 79 214 town
+E 102 215 town
+E 163 689 town
+E 689 216 town
+E 92 862 town
+E 862 217 town
+E 174 218 town
+E 28 219 town
+E 39 220 town
+E 75 221 town
+E 202 688 town
+E 688 222 town
+E 76 223 town
+E 94 224 town
+E 75 849 town
+E 849 225 town
+E 197 500 town
+E 500 886 town
+E 886 226 town
+E 73 227 town
+E 154 228 town
+E 61 229 town
+E 16 676 town
+E 676 436 town
+E 436 230 town
+E 210 231 town
+E 129 232 town
+E 35 817 town
+E 817 233 town
+E 4 234 town
+E 2 235 town
+E 76 236 town
+E 110 823 town
+E 823 237 town
+E 141 866 town
+E 866 677 town
+E 677 238 town
+E 8 239 town
+E 22 240 town
+E 98 241 town
+E 137 869 town
+E 869 803 town
+E 803 242 town
+E 212 243 town
+E 177 244 town
+E 78 245 town
+E 157 246 town
+E 42 437 town
+E 437 247 town
+E 6 248 town
+E 132 674 town
+E 674 249 town
+E 78 250 town
+E 47 406 town
+E 406 251 town
+E 184 642 town
+E 642 252 town
+E 181 253 town
+E 125 254 town
+E 152 403 town
+E 403 255 town
+E 100 256 town
+E 190 257 town
+E 49 258 town
+E 107 259 town
+E 221 463 town
+E 463 260 town
+E 107 261 town
+E 186 262 town
+E 112 263 town
+E 83 455 town
+E 455 815 town
+E 815 887 town
+E 887 264 town
+E 181 265 town
+E 262 266 town
+E 11 414 town
+E 414 633 town
+E 633 267 town
+E 12 268 town
+E 94 269 town
+E 6 270 town
+E 97 485 town
+E 485 805 town
+E 805 657 town
+E 657 271 town
+E 124 272 town
+E 92 870 town
+E 870 273 town
+E 24 274 town
+E 45 470 town
+E 470 603 town
+E 603 275 town
+E 22 859 town
+E 859 276 town
+E 48 277 town
+E 56 278 town
+E 251 279 town
+E 101 280 town
+E 73 658 town
+E 658 654 town
+E 654 415 town
+E 415 281 town
+E 121 282 town
+E 148 283 town
+E 142 284 town
+E 222 672 town
+E 672 285 town
+E 141 841 town
+E 841 286 town
+E 141 287 town
+E 54 447 town
+E 447 288 town
+E 98 871 town
+E 871 289 town
+E 141 290 town
+E 95 291 town
+E 256 292 town
+E 152 431 town
+E 431 293 town
+E 46 294 town
+E 59 295 town
+E 14 429 town
+E 429 404 town
+E 404 296 town
+E 76 855 town
+E 855 297 town
+E 172 298 town
+E 85 299 town
+E 111 300 town
+E 286 301 town
+E 171 302 town
+E 174 303 town
+E 193 808 town
+E 808 304 town
+E 287 305 town
+E 47 306 town
+E 24 624 town
+E 624 433 town
+E 433 307 town
+E 127 308 town
+E 34 480 town
+E 480 309 town
+E 113 310 town
+E 309 311 town
+E 10 312 town
+E 5 313 town
+E 256 314 town
+E 189 315 town
+E 52 316 town
+E 140 435 town
+E 435 317 town
+E 134 318 town
+E 133 319 town
+E 157 320 town
+E 36 679 town
+E 679 321 town
+E 235 322 town
+E 208 860 town
+E 860 622 town
+E 622 323 town
+E 111 492 town
+E 492 484 town
+E 484 324 town
+E 43 325 town
+E 58 326 town
+E 33 327 town
+E 244 328 town
+E 133 329 town
+E 111 330 town
+E 100 331 town
+E 56 332 town
+E 139 854 town
+E 854 839 town
+E 839 333 town
+E 300 619 town
+E 619 334 town
+E 24 335 town
+E 322 336 town
+E 287 337 town
+E 20 434 town
+E 434 338 town
+E 70 339 town
+E 8 340 town
+E 208 464 town
+E 464 341 town
+E 117 342 town
+E 241 343 town
+E 120 344 town
+E 36 345 town
+E 36 346 town
+E 212 629 town
+E 629 347 town
+E 292 348 town
+E 341 349 town
+E 41 350 town
+E 71 351 town
+E 288 660 town
+E 660 352 town
+E 134 641 town
+E 641 353 town
+E 179 354 town
+E 184 355 town
+E 117 356 town
+E 37 836 town
+E 836 357 town
+E 168 358 town
+E 271 359 town
+E 76 360 town
+E 248 361 town
+E 79 362 town
+E 90 493 town
+E 493 363 town
+E 314 364 town
+E 242 365 town
+E 353 366 town
+E 34 367 town
+E 67 368 town
+E 175 369 town
+E 176 370 town
+E 11 371 town
+E 166 476 town
+E 476 372 town
+E 155 373 town
+E 190 374 town
+E 255 375 town
+E 195 376 town
+E 39 377 town
+E 294 378 town
+E 218 379 town
+E 278 630 town
+E 630 380 town
+E 176 381 town
+E 188 382 town
+E 51 422 town
+E 422 383 town
+E 368 384 town
+E 58 671 town
+E 671 385 town
+E 212 667 town
+E 667 386 town
+E 73 863 town
+E 863 387 town
+E 7 478 town
+E 478 388 town
+E 105 458 town
+E 458 621 town
+E 621 389 town
+E 78 390 town
+E 155 391 town
+E 2 392 town
+E 323 393 town
+E 111 394 town
+E 91 649 town
+E 649 395 town
+E 148 396 town
+E 114 838 town
+E 838 397 town
+E 133 891 town
+E 891 398 town
+E 183 399 town
+E 191 400 town
+E 261 501 town
+E 180 502 town
+E 269 503 town
+E 275 504 town
+E 219 505 town
+E 53 506 town
+E 109 507 town
+E 94 508 town
+E 139 509 town
+E 61 510 town
+E 300 511 town
+E 40 512 town
+E 221 513 town
+E 24 514 town
+E 133 515 town
+E 222 516 town
+E 332 517 town
+E 285 518 town
+E 203 519 town
+E 362 520 town
+E 136 521 town
+E 243 522 town
+E 366 523 town
+E 260 524 town
+E 4 525 town
+E 237 526 town
+E 344 527 town
+E 10 528 town
+E 330 529 town
+E 70 530 town
+E 307 531 town
+E 28 532 town
+E 371 533 town
+E 293 534 town
+E 15 535 town
+E 85 536 town
+E 303 537 town
+E 23 538 town
+E 184 539 town
+E 56 540 town
+E 253 541 town
+E 348 542 town
+E 100 543 town
+E 46 544 town
+E 122 545 town
+E 299 546 town
+E 72 547 town
+E 297 548 town
+E 117 549 town
+E 331 550 town
+E 71 551 town
+E 338 552 town
+E 190 553 town
+E 272 554 town
+E 301 555 town
+E 387 556 town
+E 81 557 town
+E 113 558 town
+E 64 559 town
+E 27 560 town
+E 368 561 town
+E 251 562 town
+E 358 563 town
+E 3 564 town
+E 317 565 town
+E 73 566 town
+E 32 567 town
+E 258 568 town
+E 91 569 town
+E 112 570 town
+E 55 571 town
+E 18 572 town
+E 248 573 town
+E 282 574 town
+E 102 575 town
+E 159 576 town
+E 130 577 town
+E 29 578 town
+E 6 579 town
+E 9 580 town
+E 182 581 town
+E 67 582 town
+E 254 583 town
+E 57 584 town
+E 352 585 town
+E 144 586 town
+E 86 587 town
+E 183 588 town
+E 161 589 town
+E 326 590 town
+E 313 591 town
+E 370 592 town
+E 295 593 town
+E 214 594 town
+E 345 595 town
+E 359 596 town
+E 392 597 town
+E 1 598 town
+E 200 599 town
+E 148 600 town
+E 156 701 town
+E 371 702 town
+E 29 703 town
+E 319 704 town
+E 83 705 town
+E 213 706 town
+E 520 707 town
+E 287 708 town
+E 284 709 town
+E 119 710 town
+E 64 711 town
+E 528 712 town
+E 439 713 town
+E 251 714 town
+E 263 715 town
+E 44 716 town
+E 524 717 town
+E 457 718 town
+E 330 719 town
+E 585 720 town
+E 30 721 town
+E 419 722 town
+E 316 723 town
+E 120 724 town
+E 238 725 town
+E 306 726 town
+E 386 727 town
+E 190 728 town
+E 38 729 town
+E 111 730 town
+E 361 731 town
+E 169 732 town
+E 504 733 town
+E 462 734 town
+E 485 735 town
+E 261 736 town
+E 567 737 town
+E 356 738 town
+E 535 739 town
+E 173 740 town
+E 326 741 town
+E 451 742 town
+E 61 743 town
+E 16 744 town
+E 7 745 town
+E 310 746 town
+E 1 747 town
+E 136 748 town
+E 345 749 town
+E 102 750 town
+E 329 751 town
+E 443 752 town
+E 409 753 town
+E 184 754 town
+E 269 755 town
+E 229 756 town
+E 305 757 town
+E 129 758 town
+E 157 759 town
+E 353 760 town
+E 138 761 town
+E 467 762 town
+E 571 763 town
+E 425 764 town
+E 466 765 town
+E 174 766 town
+E 403 767 town
+E 60 768 town
+E 534 769 town
+E 484 770 town
+E 58 771 town
+E 221 772 town
+E 246 773 town
+E 541 774 town
+E 286 775 town
+E 308 776 town
+E 336 777 town
+E 414 778 town
+E 249 779 town
+E 43 780 town
+E 13 781 town
+E 166 782 town
+E 410 783 town
+E 76 784 town
+E 294 785 town
+E 15 786 town
+E 572 787 town
+E 55 788 town
+E 302 789 town
+E 160 790 town
+E 325 791 town
+E 499 792 town
+E 360 793 town
+E 265 794 town
+E 318 795 town
+E 496 796 town
+E 348 797 town
+E 292 798 town
+E 397 799 town
+E 247 800 town
+E 615 901 town
+E 172 902 town
+E 747 903 town
+E 110 904 town
+E 256 905 town
+E 646 906 town
+E 212 907 town
+E 427 908 town
+E 310 909 town
+E 386 910 town
+E 140 911 town
+E 711 912 town
+E 321 913 town
+E 500 914 town
+E 286 915 town
+E 691 916 town
+E 555 917 town
+E 519 918 town
+E 732 919 town
+E 513 920 town
+E 11 921 town
+E 584 922 town
+E 437 923 town
+E 452 924 town
+E 362 925 town
+E 53 926 town
+E 458 927 town
+E 734 928 town
+E 572 929 town
+E 325 930 town
+E 659 931 town
+E 75 932 town
+E 14 933 town
+E 52 934 town
+E 410 935 town
+E 346 936 town
+E 432 937 town
+E 105 938 town
+E 405 939 town
+E 512 940 town
+E 759 941 town
+E 145 942 town
+E 784 943 town
+E 708 944 town
+E 340 945 town
+E 322 946 town
+E 763 947 town
+E 113 948 town
+E 365 949 town
+E 155 950 town
+E 657 951 town
+E 13 952 town
+E 343 953 town
+E 605 954 town
+E 653 955 town
+E 381 956 town
+E 2 957 town
+E 499 958 town
+E 104 959 town
+E 339 960 town
+E 61 961 town
+E 740 962 town
+E 387 963 town
+E 98 964 town
+E 394 965 town
+E 357 966 town
+E 29 967 town
+E 95 968 town
+E 696 969 town
+E 181 970 town
+E 639 971 town
+E 136 972 town
+E 198 973 town
+E 485 974 town
+E 415 975 town
+E 160 976 town
+E 495 977 town
+E 352 978 town
+E 151 979 town
+E 99 980 town
+E 31 981 town
+E 433 982 town
+E 614 983 town
+E 320 984 town
+E 687 985 town
+E 722 986 town
+E 479 987 town
+E 505 988 town
+E 414 989 town
+E 442 990 town
+E 507 991 town
+E 690 992 town
+E 205 993 town
+E 392 994 town
+E 174 995 town
+E 43 996 town
+E 737 997 town
+E 640 998 town
+E 773 999 town
+E 353 1000 town
+E 1001 1002 arterial
+E 1002 1003 arterial
+E 1003 1004 arterial
+E 1004 1005 arterial
+E 1005 1006 arterial
+E 1006 1007 arterial
+E 1007 1008 arterial
+E 1008 1009 arterial
+E 1009 1010 arterial
+E 1010 1011 arterial
+E 1011 1012 arterial
+E 1012 1001 arterial
+E 282 1001 arterial
+E 286 1002 arterial
+E 314 1003 arterial
+E 230 1004 arterial
+E 146 1005 arterial
+E 30 1006 arterial
+E 38 1007 arterial
+E 383 1008 arterial
+E 113 1009 arterial
+E 116 1010 arterial
+E 72 1011 arterial
+E 303 1012 arterial
+# R u0 v0 : s1 s2 ...   stores along the original road u0-v0, in order from u0
+R 0 20 : 615 645 640 401
+R 23 26 : 430 816
+R 27 29 : 612 444 648
+R 0 67 : 661 468 818
+R 65 63 : 666 446
+R 62 74 : 462
+R 64 68 : 602 804 477
+R 40 41 : 835 499
+R 44 45 : 876 448
+R 50 51 : 850 439
+R 46 47 : 416 451
+R 47 49 : 665 494
+R 29 34 : 673 827 445 690 442 652 475 867 845 882
+R 36 39 : 481 428
+R 39 38 : 418 809 664
+R 23 10 : 432 456 628 405 697
+R 8 9 : 465
+R 8 6 : 450
+R 5 75 : 851 409
+R 98 96 : 427
+R 94 93 : 872 498 699 460
+R 93 92 : 496
+R 96 99 : 618 474 884 408 483
+R 97 100 : 486 825
+R 11 13 : 830 497 488
+R 13 17 : 419
+R 18 19 : 449 659 471 693 883 443 820 489 421
+R 15 16 : 888 420 487
+R 98 91 : 685 410 700 826 613
+R 84 83 : 668 452 441
+R 87 86 : 457
+R 68 55 : 656 466 440 663 413 601 881 617
+R 55 57 : 680 469 683 840
+R 82 81 : 880 608 828 848 890 857 490 873 842 898 417 426 495 675
+R 76 71 : 411 461
+R 71 70 : 423 646
+R 70 73 : 479
+R 73 77 : 482 889
+R 79 80 : 852 453
+R 52 102 : 424
+R 91 103 : 402 491
+R 58 113 : 407 864
+R 53 116 : 454
+R 57 122 : 412
+R 95 137 : 472
+R 87 148 : 467
+R 55 150 : 473
+R 48 152 : 459
+R 86 163 : 425
+R 163 202 : 438
+R 197 226 : 500 886
+R 16 230 : 676 436
+R 42 247 : 437
+R 47 251 : 406
+R 152 255 : 403
+R 221 260 : 463
+R 83 264 : 455 815 887
+R 11 267 : 414 633
+R 97 271 : 485 805 657
+R 45 275 : 470 603
+R 73 281 : 658 654 415
+R 54 288 : 447
+R 152 293 : 431
+R 14 296 : 429 404
+R 24 307 : 624 433
+R 34 309 : 480
+R 140 317 : 435
+R 111 324 : 492 484
+R 20 338 : 434
+R 208 341 : 464
+R 90 363 : 493
+R 166 372 : 476
+R 51 383 : 422
+R 7 388 : 478
+R 105 389 : 458 621
+R 20 21 : 694
+R 25 24 : 877 684
+R 67 65 : 639
+R 63 62 : 606 837
+R 62 66 : 651
+R 62 61 : 636 609
+R 61 64 : 626
+R 68 40 : 669 687 678 829 900 644
+R 34 33 : 635 607
+R 33 32 : 894 653
+R 6 4 : 604 691
+R 4 1 : 625 650
+R 1 2 : 611
+R 96 97 : 695
+R 16 14 : 616 605
+R 91 89 : 681
+R 89 88 : 631
+R 83 82 : 643 634
+R 89 87 : 620
+R 89 90 : 637 632
+R 57 59 : 662 822
+R 53 56 : 655 899
+R 58 60 : 698
+R 77 79 : 638
+R 91 105 : 686
+R 80 106 : 610
+R 11 111 : 696
+R 9 120 : 897 647
+R 34 125 : 692
+R 125 126 : 614
+R 34 127 : 623
+R 37 144 : 670
+R 140 174 : 682 819
+R 20 193 : 627
+R 163 216 : 689
+R 202 222 : 688
+R 141 238 : 866 677
+R 132 249 : 674
+R 184 252 : 642
+R 222 285 : 672
+R 36 321 : 679
+R 208 323 : 860 622
+R 300 334 : 619
+R 212 347 : 629
+R 288 352 : 660
+R 134 353 : 641
+R 278 380 : 630
+R 58 385 : 671
+R 212 386 : 667
+R 91 395 : 649
+R 22 25 : 868 810
+R 28 30 : 896
+R 61 72 : 844
+R 49 52 : 843 833
+R 31 35 : 814
+R 38 37 : 811
+R 10 11 : 885 846
+R 3 7 : 831
+R 2 98 : 812 856 802 892
+R 96 95 : 834
+R 17 18 : 832
+R 19 15 : 801 813
+R 88 85 : 874 807 878
+R 54 53 : 824
+R 69 118 : 821
+R 10 123 : 865
+R 3 131 : 847
+R 10 132 : 893
+R 9 135 : 861
+R 47 151 : 875
+R 117 160 : 879
+R 51 164 : 858
+R 97 181 : 853
+R 71 189 : 895
+R 105 201 : 806
+R 92 217 : 862
+R 75 225 : 849
+R 35 233 : 817
+R 110 237 : 823
+R 137 242 : 869 803
+R 92 273 : 870
+R 22 276 : 859
+R 141 286 : 841
+R 98 289 : 871
+R 76 297 : 855
+R 193 304 : 808
+R 139 333 : 854 839
+R 37 357 : 836
+R 73 387 : 863
+R 114 397 : 838
+R 133 398 : 891
