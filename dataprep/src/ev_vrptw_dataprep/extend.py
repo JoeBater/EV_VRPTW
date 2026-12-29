@@ -49,8 +49,8 @@ import rasterio
 from rasterio.transform import rowcol
 from rasterio.windows import from_bounds
 from .geometry import prim_mst, sample_edge, xy_to_latlon
-from .pipeline import load_cities, load_solomon, raw_instance_path, read_tree, ring_network_path
-from .ring import read_network, write_network
+from .pipeline import load_cities, load_solomon, raw_instance_path, read_roads, read_tree, ring_network_path
+from .ring import read_network, read_roads_file, road_lines, write_network
 
 WATER_M  = 1.5    # below this the DEM is water (as for the city points in cities.csv)
 NEAR_M   = (50, 100)   # metres from an existing customer, for --placement near / mixed
@@ -166,10 +166,13 @@ def write_raw(df, path):
     print(f"  Written: {path}")
 
 
-def write_tree(edges, path):
+def write_tree(edges, path, roads=None):
     with open(path, "w") as f:
         f.write("# MST edges: u v (0-based sites, depot = 0)\n")
         f.writelines(f"{u} {v}\n" for u, v in edges)
+        if roads:
+            f.write("# R u0 v0 : s1 s2 ...   stores along the original road u0-v0, in order from u0\n")
+            f.writelines(road_lines(roads))
     print(f"  Written: {path}")
 
 
@@ -245,7 +248,7 @@ def split_edges(edges, stops, first_id):
     return out
 
 
-def inherit_ring(base, name, tree, n_base, n, paths):
+def inherit_ring(base, name, tree, n_base, n, paths, roads=None):
     """The base layout's ring (same junctions, ring and spur roads) around the new tree; never rebuilt."""
     junctions, edges = read_network(ring_network_path(base, paths))
     shift = n - n_base
@@ -255,7 +258,7 @@ def inherit_ring(base, name, tree, n_base, n, paths):
     arterial = [(move(u), move(v)) for u, v, c in edges if c == "arterial"]
     os.makedirs(paths.network_dir, exist_ok=True)
     write_network(tree, [junctions[i] for i in ids], arterial, [], n, ring_network_path(name, paths),
-                  kept_from=base)
+                  kept_from=base, roads=roads)
 
 
 def densify(base, benchmarks, on_road, repeat, seed, paths, scale=5, city_names=None):
@@ -307,12 +310,196 @@ def densify(base, benchmarks, on_road, repeat, seed, paths, scale=5, city_names=
             inherit_ring(b, name, tree, n_base, total + 1, paths)
 
 
+# ============================================================
+# ROADS: which tree edges are pieces of one original road
+# ============================================================
+
+def tree_path(edges, a, b):
+    """The nodes on the tree path a -> b, ends included."""
+    adjacent = {}
+    for u, v in edges:
+        adjacent.setdefault(u, []).append(v)
+        adjacent.setdefault(v, []).append(u)
+    parent, queue = {a: None}, [a]
+    for x in queue:
+        for y in adjacent.get(x, []):
+            if y not in parent:
+                parent[y] = x
+                queue.append(y)
+    path = [b]
+    while path[-1] != a:
+        path.append(parent[path[-1]])
+    return path[::-1]
+
+
+def replace_roads(path, roads):
+    """Rewrite a tree or network file's road lines (everything else is kept as it is)."""
+    with open(path) as f:
+        lines = [l for l in f if not l.startswith(("R ", "# R "))]
+    with open(path, "w") as f:
+        f.writelines(lines)
+        if roads:
+            f.write("# R u0 v0 : s1 s2 ...   stores along the original road u0-v0, in order from u0\n")
+            f.writelines(road_lines(roads))
+    print(f"  Written: {path}")
+
+
+def add_roads(name, base, paths):
+    """
+    Road lines for a layout grown by --on-road from `base` (e.g. r101_800 from r101_400): every road of
+    the base tree that the layout has split is the tree path between its two ends, through the stores
+    placed on it. Adds them to the layout's tree file and kept ring; sites and edges are unchanged.
+    """
+    base_edges = read_tree(base, paths)
+    edges      = read_tree(name, paths)
+    n_base     = len(base_edges) + 1
+    coords     = load_solomon(raw_instance_path(name, paths))[["x", "y"]].to_numpy(dtype=float)
+    present    = {frozenset(e) for e in edges}
+    roads = {}
+    for u0, v0 in base_edges:
+        if frozenset((u0, v0)) in present:
+            continue
+        stores = tree_path(edges, u0, v0)[1:-1]
+        A, B   = coords[u0], coords[v0]
+        d      = (B - A) / np.hypot(*(B - A))
+        for s in stores:
+            assert s >= n_base, f"{name}: road {u0}-{v0} passes the base site {s}"
+            assert abs(np.cross(d, coords[s] - A)) < 1e-3, f"{name}: store {s} is off road {u0}-{v0}"
+        roads[(u0, v0)] = stores
+    replace_roads(paths.mst_dir / f"{name}_mst.txt", roads)
+    if ring_network_path(name, paths).exists():
+        replace_roads(ring_network_path(name, paths), roads)
+    print(f"{name}: {len(roads)} roads split by {sum(map(len, roads.values()))} stores")
+    return roads
+
+
+# ============================================================
+# INTERPOLATE: stores anywhere on a road, and repeat customers (the 600i round)
+# ============================================================
+
+def road_list(coords, edges, roads):
+    """
+    The layout's roads as (u0, v0, [(metres along, store), ...]): each split road once with its stores,
+    every other tree edge of non-zero length as a road with none (zero-length edges join repeat customers).
+    """
+    pieces = set()
+    out = []
+    for (u0, v0), stores in roads.items():
+        chain = [u0] + list(stores) + [v0]
+        pieces |= {frozenset(p) for p in zip(chain[:-1], chain[1:])}
+        A, d = coords[u0], coords[v0] - coords[u0]
+        out.append((u0, v0, [(float(np.dot(coords[s] - A, d) / np.hypot(*d)), s) for s in stores]))
+    for u, v in edges:
+        if frozenset((u, v)) not in pieces and np.hypot(*(coords[v] - coords[u])) > 0:
+            out.append((u, v, []))
+    return out
+
+
+def interpolate(base, benchmarks, on_road, repeat, seed, paths, scale=5, city_names=None,
+                min_gap_m=5.0, suffix="i"):
+    """
+    Add `on_road` stores at random points on the base layout's roads (uniform along their total length),
+    each at least min_gap_m from any other node on the same road and between two ~100 m samples that are
+    on land in every city, and `repeat` customers at existing stores. A store splits its road but the
+    road keeps its identity (an R line), so the solver keeps its speed; the pipeline interpolates the
+    store's elevation along the road. The ring of each benchmark is kept. Writes <root>_<total><suffix>.
+    """
+    cities = load_cities(paths.cities_file, city_names)
+    base_df, base_edges = base_network(base, paths)
+    rng    = np.random.default_rng([seed, len(base_df) - 1, 1])     # its own stream, apart from densify's
+    for b in benchmarks:
+        other = load_solomon(raw_instance_path(b, paths))
+        if not np.array_equal(other[["x", "y"]].values, base_df[["x", "y"]].values):
+            raise SystemExit(f"{b} does not share {base}'s layout")
+
+    unit   = metres_per_unit(scale)
+    coords = base_df[["x", "y"]].to_numpy(dtype=float)
+    n_base = len(coords)
+    depot  = coords[0]
+    dems   = city_dems(cities, paths)
+    roads  = road_list(coords, base_edges, read_roads(base, paths))
+    length = np.array([np.hypot(*(coords[v] - coords[u])) * unit for u, v, _ in roads])
+    land   = {}                                                     # road -> land flag per ~100 m sample
+
+    def dry(k, d):
+        if k not in land:
+            u, v, _ = roads[k]
+            samples = sample_edge(coords[u] * unit, coords[v] * unit, SUBSTEP_INTERVAL)
+            land[k] = [on_land([(x / unit, y / unit)], depot, dems, unit) for x, y in samples]
+        steps = len(land[k]) - 1
+        i = min(int(d / length[k] * steps), steps - 1)
+        return land[k][i] and land[k][i + 1]
+
+    added, rejected = [], {"gap": 0, "water": 0}
+    taken = {k: [0.0, length[k]] + [d * unit for d, _ in r[2]] for k, r in enumerate(roads)}
+    while len(added) < on_road:
+        k = int(rng.choice(len(roads), p=length / length.sum()))
+        d = float(rng.random()) * length[k]
+        if min(abs(d - x) for x in taken[k]) < min_gap_m:
+            rejected["gap"] += 1
+            continue
+        if not dry(k, d):
+            rejected["water"] += 1
+            continue
+        taken[k].append(d)
+        added.append((k, d))
+    stores = rng.choice(np.arange(1, n_base), repeat, replace=False)
+
+    # new stores n_base, n_base + 1, ... in the order drawn; the roads they split, with all their stores
+    split = {k: [(d, s) for d, s in roads[k][2]] for k in range(len(roads))}
+    for j, (k, d) in enumerate(added):
+        split[k].append((d / unit, n_base + j))
+    new_roads, chains = {}, {}
+    for k, (u, v, _) in enumerate(roads):
+        if split[k]:
+            new_roads[(u, v)] = [s for _, s in sorted(split[k])]
+            chain = [u] + new_roads[(u, v)] + [v]
+            chains[k] = list(zip(chain[:-1], chain[1:]))
+    piece_of = {}
+    for k, (u, v, old) in enumerate(roads):
+        chain = [u] + [s for _, s in sorted(old)] + [v]
+        for p in zip(chain[:-1], chain[1:]):
+            piece_of[frozenset(p)] = k
+    tree, done = [], set()
+    for e in base_edges:
+        k = piece_of.get(frozenset(e))
+        if k is None or k not in chains:
+            tree.append(tuple(e))
+        elif k not in done:
+            tree += chains[k]
+            done.add(k)
+    tree += [(int(s), n_base + on_road + j) for j, s in enumerate(stores)]
+
+    xy = []
+    for k, d in added:
+        u, v, _ = roads[k]
+        xy.append(tuple(coords[u] + (coords[v] - coords[u]) * (d / length[k])))
+    xy    = np.array(xy + [tuple(coords[s]) for s in stores])
+    total = n_base - 1 + on_road + repeat
+    assert len(tree) == total
+    print(f"{base}: {on_road} stores on {len(roads)} roads ({rejected['gap']} draws too close, "
+          f"{rejected['water']} on water), {repeat} repeat customers -> {total} customers")
+
+    os.makedirs(paths.extended_dir, exist_ok=True)
+    os.makedirs(paths.mst_dir, exist_ok=True)
+    for b in benchmarks:
+        df  = load_solomon(raw_instance_path(b, paths))
+        solomon = load_solomon(paths.instances_dir / f"{b.split('_')[0]}.csv")
+        new = new_customers(df, xy, rng, solomon.iloc[1:])
+        new.insert(0, "id", range(len(df) + 1, len(df) + 1 + len(new)))
+        name = f"{b.split('_')[0]}_{total}{suffix}"
+        write_raw(pd.concat([df, new], ignore_index=True), paths.extended_dir / f"{name}.csv")
+        write_tree(tree, paths.mst_dir / f"{name}_mst.txt", new_roads)
+        if ring_network_path(b, paths).exists():
+            inherit_ring(b, name, tree, n_base, total + 1, paths, new_roads)
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="ev-vrptw-extend", description=__doc__.split("\n\n")[0])
-    p.add_argument("--base", required=True, help="benchmark whose layout and network to extend")
+    p.add_argument("--base", help="benchmark whose layout and network to extend")
     p.add_argument("--benchmarks", nargs="+", required=True,
                    help="benchmarks sharing that layout; each gets its own demands and windows")
     p.add_argument("--add", type=int, default=100, help="stores to add (default 100)")
@@ -324,7 +511,22 @@ def main(argv=None):
                    help="instead of --add: stores at points on the base tree's roads (with --repeat)")
     p.add_argument("--repeat", type=int, default=0,
                    help="instead of --add: repeat customers at existing stores (with --on-road)")
+    p.add_argument("--interpolate", action="store_true",
+                   help="with --on-road/--repeat: stores anywhere on a road (5 m apart), written as <name>i")
+    p.add_argument("--add-roads", metavar="SIZE", type=int,
+                   help="add road lines to the --benchmarks layouts, grown by --on-road from their SIZE-store "
+                        "layout (e.g. --add-roads 400 --benchmarks r101_600 r101_800)")
     args = p.parse_args(argv)
+    if args.add_roads:
+        for b in args.benchmarks:
+            add_roads(b, f"{b.split('_')[0]}_{args.add_roads}", Paths.default())
+        return
+    if not args.base:
+        p.error("--base is required")
+    if args.interpolate:
+        interpolate(args.base, args.benchmarks, args.on_road, args.repeat, args.seed, Paths.default(),
+                    city_names=args.cities)
+        return
     if args.on_road or args.repeat:
         densify(args.base, args.benchmarks, args.on_road, args.repeat, args.seed, Paths.default(),
                 city_names=args.cities)

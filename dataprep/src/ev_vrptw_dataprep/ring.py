@@ -65,9 +65,30 @@ def ring_road(coordinates, arcs=ARCS, margin=MARGIN):
 KEPT = "# ring kept from "   # header of a network whose ring was copied from a base layout
 
 
-def write_network(tree_edges, junctions, ring_edges, spur_edges, n, output_path, kept_from=None):
+def road_lines(roads):
+    """Text of the road lines: "R u0 v0 : s1 s2 ..." per original road u0-v0 split by added stores,
+    the stores in order from u0. The solver gives every piece the whole road's speed."""
+    return [f"R {u0} {v0} : {' '.join(map(str, stores))}\n" for (u0, v0), stores in roads.items()]
+
+
+def read_roads_file(path):
+    """{(u0, v0): [s1, s2, ...]} from the road lines of a tree or network file (empty if none)."""
+    roads = {}
+    if not path.exists():
+        return roads
+    with open(path) as f:
+        for line in f:
+            if line.startswith("R "):
+                ends, stores = line[2:].split(":")
+                u0, v0 = map(int, ends.split())
+                roads[(u0, v0)] = [int(s) for s in stores.split()]
+    return roads
+
+
+def write_network(tree_edges, junctions, ring_edges, spur_edges, n, output_path, kept_from=None, roads=None):
     """The tree plus ring, in the J/E format the solver reads. kept_from: the base layout whose ring
-    this is (extend.py --on-road); the pipeline then never regenerates it."""
+    this is (extend.py --on-road); the pipeline then never regenerates it. roads: road lines, as in
+    the tree file."""
     with open(output_path, "w") as f:
         f.write("# Road network: tree plus ring road (dataprep ring.py)\n")
         if kept_from:
@@ -80,6 +101,9 @@ def write_network(tree_edges, junctions, ring_edges, spur_edges, n, output_path,
             f.write(f"E {u} {v} town\n")
         for u, v in ring_edges + spur_edges:
             f.write(f"E {u} {v} arterial\n")
+        if roads:
+            f.write("# R u0 v0 : s1 s2 ...   stores along the original road u0-v0, in order from u0\n")
+            f.writelines(road_lines(roads))
     print(f"  Written: {output_path}")
 
 

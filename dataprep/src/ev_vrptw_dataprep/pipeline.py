@@ -11,7 +11,7 @@ from .dem import dem_path_for, ensure_dem
 from .elevation import diagnose_dem, extract_elevations
 from .geometry import (all_pairs_short_paths, compute_horizontal_distances,
                        compute_slopes, prim_mst, sample_edge, xy_to_latlon)
-from .ring import read_network, ring_kept, ring_road, write_network
+from .ring import read_network, read_roads_file, ring_kept, ring_road, write_network
 from .writers import (write_edge_profiles, write_edge_samples, write_scaled_instance,
                       write_short_paths)
 
@@ -69,7 +69,13 @@ def read_tree(benchmark, paths):
     if not path.exists():
         return None
     with open(path) as f:
-        return [tuple(map(int, line.split())) for line in f if line.strip() and not line.startswith("#")]
+        return [tuple(map(int, line.split())) for line in f
+                if line.strip() and not line.startswith(("#", "R "))]
+
+
+def read_roads(benchmark, paths):
+    """The original roads split by added stores, {(u0, v0): [s1, s2, ...]} (empty if none)."""
+    return read_roads_file(paths.mst_dir / f"{benchmark}_mst.txt")
 
 
 def network(df, coordinates, benchmark, paths):
@@ -127,6 +133,44 @@ def generate_short_paths(benchmark, paths):
 # ============================================================
 # INSTANCES
 # ============================================================
+
+def along_road(p, A, B):
+    """Distance of point p along the road A -> B (its projection), in the same units."""
+    d = np.asarray(B, dtype=float) - np.asarray(A, dtype=float)
+    return float(np.dot(np.asarray(p, dtype=float) - A, d) / np.hypot(*d))
+
+
+def road_profile(A, B):
+    """The road's ~100 m samples, exactly as an unsplit edge A -> B is sampled, and their distances along it."""
+    samples = sample_edge(A, B, SUBSTEP_INTERVAL)
+    length  = float(np.hypot(*(np.asarray(B, dtype=float) - A)))
+    steps   = len(samples) - 1
+    return {"samples": samples, "along": [length * i / steps for i in range(steps + 1)], "length": length}
+
+
+def road_pieces(roads, coordinates, tree):
+    """
+    For each tree edge (u, v) that is a piece of a split road: the road it belongs to, its sample points
+    (its two ends, with the road's own samples in between) and their distances along the road. Both
+    directions are keyed, and the samples run from u to v.
+    """
+    pieces = {}
+    for (u0, v0), stores in roads.items():
+        A, B  = coordinates[u0], coordinates[v0]
+        road  = road_profile(A, B)
+        chain = [u0] + list(stores) + [v0]
+        at    = [0.0] + [along_road(coordinates[s], A, B) for s in stores] + [road["length"]]
+        assert all(a < b for a, b in zip(at[:-1], at[1:])), f"road {u0}-{v0}: stores out of order"
+        point = lambda d: tuple(A + (B - A) * (d / road["length"]))
+        for a, b, da, db in zip(chain[:-1], chain[1:], at[:-1], at[1:]):
+            assert frozenset((a, b)) in tree, f"road {u0}-{v0}: {a}-{b} is not a tree edge"
+            inside = [(d, p) for d, p in zip(road["along"], road["samples"]) if da + 1e-6 < d < db - 1e-6]
+            along  = [da] + [d for d, _ in inside] + [db]
+            pts    = [point(da)] + [p for _, p in inside] + [point(db)]
+            pieces[(a, b)] = {"road": (u0, v0), "samples": pts, "along": along}
+            pieces[(b, a)] = {"road": (u0, v0), "samples": pts[::-1], "along": along[::-1]}
+    return pieces
+
 
 def generate_instance(
     city_name:     str,
@@ -220,10 +264,17 @@ def generate_instance(
         junctions["lat"] = [ll[0] for ll in site_latlons[n:]]
         junctions["lon"] = [ll[1] for ll in site_latlons[n:]]
 
+    # Roads split by added stores (R lines): each piece is cut from the whole road's ~100 m samples,
+    # so the pieces add up to the original road's length and climb, and each store's elevation is
+    # interpolated along the road rather than looked up in the DEM.
+    roads  = read_roads(benchmark, paths)
+    pieces = road_pieces(roads, coordinates, {frozenset((u, v)) for u, v, _ in mst})
+
     edge_samples = []
     for u, v, _ in mst:
         A, B    = coordinates[u], coordinates[v]
-        samples = sample_edge(A, B, SUBSTEP_INTERVAL)
+        piece   = pieces.get((u, v))
+        samples = piece["samples"] if piece else sample_edge(A, B, SUBSTEP_INTERVAL)
         latlon_samples = [
             xy_to_latlon(x, y, depot_lat, depot_lon, depot_x, depot_y)
             for x, y in samples
@@ -234,6 +285,8 @@ def generate_instance(
             "samples":        [(float(x), float(y)) for x, y in samples],
             "latlon_samples": [(float(la), float(lo)) for la, lo in latlon_samples],
         })
+        if piece:
+            edge_samples[-1]["piece"] = piece
     print(f"  Substep sampling: {len(edge_samples)} edges")
 
     # --- 4. Elevation ---
@@ -247,7 +300,16 @@ def generate_instance(
             diagnose_dem(city_name, depot_lat, depot_lon, edge_samples, dem_path)
 
         # Per-site elevation
-        site_elevations = extract_elevations(dem_path, site_latlons)
+        site_elevations = np.asarray(extract_elevations(dem_path, site_latlons), dtype=float)
+        road_profiles = {}   # (u0, v0) -> (distances along the road, DEM elevations), read once
+        for (u0, v0), stores in roads.items():
+            road = road_profile(coordinates[u0], coordinates[v0])
+            elevations = np.asarray(extract_elevations(dem_path, [
+                xy_to_latlon(x, y, depot_lat, depot_lon, depot_x, depot_y) for x, y in road["samples"]]), dtype=float)
+            road_profiles[(u0, v0)] = (road["along"], elevations)
+            for s in stores:
+                site_elevations[s] = np.interp(along_road(coordinates[s], coordinates[u0], coordinates[v0]),
+                                               road["along"], elevations)
         df["elevation"] = site_elevations[:n]
         if junctions is not None:
             junctions["elevation"] = site_elevations[n:]
@@ -257,7 +319,11 @@ def generate_instance(
 
         # Per-substep elevation, distances, slopes
         for edge in edge_samples:
-            elevations         = extract_elevations(dem_path,
+            if "piece" in edge:
+                along, road_elevations = road_profiles[edge["piece"]["road"]]
+                elevations = np.interp(edge.pop("piece")["along"], along, road_elevations).tolist()
+            else:
+                elevations     = extract_elevations(dem_path,
                                                     edge["latlon_samples"])
             edge["elevations"] = elevations
             edge["distances"]  = compute_horizontal_distances(edge["samples"])
