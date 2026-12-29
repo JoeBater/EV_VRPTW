@@ -11,7 +11,6 @@ PATHS = Paths.default()
 UNIT = metres_per_unit(5)
 NAMES = sorted(p.stem for p in PATHS.extended_dir.glob("*.csv"))
 INTERP = [n for n in NAMES if n.endswith("i")]
-DENSE = [n for n in NAMES if not n.endswith("i") and int(n.split("_")[1]) >= 600]
 GAP_M, ON_ROAD, NEW = 5.0, 100, 200
 
 
@@ -54,18 +53,6 @@ def _check_roads(name, base_edges, edges, roads, coords):
         along = [float(np.dot(coords[s] - A, d)) for s in stores]
         assert all(abs(np.cross(d, coords[s] - A)) < 1e-3 for s in stores)
         assert along == sorted(along) and 0 < along[0] and along[-1] < np.hypot(*(B - A))
-
-
-# ---- the first expansion set: road lines added afterwards (extend.py --add-roads 400)
-
-@pytest.mark.skipif(not DENSE, reason="no 600-1000 instances generated")
-@pytest.mark.parametrize("name", DENSE)
-def test_dense_road_lines(name):
-    base = f"{name.split('_')[0]}_400"
-    roads = read_roads(name, PATHS)
-    _check_roads(name, read_tree(base, PATHS), read_tree(name, PATHS), roads, _coords(name))
-    if ring_network_path(name, PATHS).exists():
-        assert read_roads_file(ring_network_path(name, PATHS)) == roads
 
 
 # ---- the interpolated set
@@ -142,8 +129,8 @@ def _road(prof, u, v):
     return rows.length.to_numpy()[::-1], -rows.dz.to_numpy()[::-1]
 
 
-PROFILED = [(c, n) for n in INTERP + DENSE for c in ("Bath", "Cambridge")] + \
-           [(c, n) for n in ("r101_1000i", "c107_1000i", "rc201_800i", "rc101_1000") for c in
+PROFILED = [(c, n) for n in INTERP for c in ("Bath", "Cambridge")] + \
+           [(c, n) for n in ("r101_1000i", "c107_1000i", "rc201_800i", "rc101_600i") for c in
             ("Aberystwyth", "Glasgow", "Inverness", "London", "Plymouth")]
 
 

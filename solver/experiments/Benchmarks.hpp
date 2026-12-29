@@ -18,10 +18,11 @@ struct Benchmark {
 
 // The Solomon benchmarks extended with added stores (dataprep extend.py): <name>_<customers>.
 // Each size contains the one before. vehicles is the Solomon fleet scaled by size, only used when
-// the previous size has no baseline to start from (see exp0).
+// the previous size has no baseline to start from (see exp0). The first 600-1000 set (stores on the
+// 100 m checkpoints) is archived in data/archive/stores_100m; the interpolated series replaces it.
 inline const std::vector<int>& extendedSizes()
 {
-    static const std::vector<int> sizes = {200, 400, 600, 800, 1000};
+    static const std::vector<int> sizes = {200, 400};
     return sizes;
 }
 
