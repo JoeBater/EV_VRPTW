@@ -36,6 +36,28 @@ void MST::readSpanningTree(string filename)
 
         //std::cout << line << endl;
 
+        // a road split by added stores: R u0 v0 : s1 s2 ...
+        if (line[0] == 'R') {
+            size_t colon = line.find(':');
+            std::istringstream ends(line.substr(1, colon == std::string::npos ? std::string::npos : colon - 1));
+            int u0, v0;
+            if (colon == std::string::npos || !(ends >> u0 >> v0)) {
+                std::cerr << "Malformed line: " << line << std::endl;
+                continue;
+            }
+            std::vector<int> chain{u0};
+            std::istringstream stores(line.substr(colon + 1));
+            int s;
+            while (stores >> s) chain.push_back(s);
+            chain.push_back(v0);
+            for (size_t k = 0; k + 1 < chain.size(); k++) {
+                road_of[{chain[k], chain[k + 1]}] = {u0, v0};
+                road_of[{chain[k + 1], chain[k]}] = {u0, v0};
+            }
+            road_count++;
+            continue;
+        }
+
         // network format: junctions and classed edges
         if (line[0] == 'J' || line[0] == 'E') {
             std::istringstream row(line.substr(1));
@@ -128,7 +150,15 @@ void MST::clear() {
     junctions.clear();
     next_hop.clear();
     arterial.clear();
+    road_of.clear();
+    road_count = 0;
     node_count = 0;
+}
+
+const std::pair<int, int>* MST::roadOf(int from, int to) const
+{
+    auto it = road_of.find({from, to});
+    return it != road_of.end() ? &it->second : nullptr;
 }
 
 bool MST::isArterial(int from, int to) const

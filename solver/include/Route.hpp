@@ -71,6 +71,13 @@ class Route {
         inline static bool RECORD_DETAIL = true; // per-minute soc_detail; the search turns it off
         inline static double SOC_RESERVE = 0.2;     // charge a van should keep in hand (main.cpp --reserve)
         inline static double ARTERIAL_SPEED = 60.0; // km/h on arterial roads (ring road; main.cpp --ring-speed)
+        // Stop-and-go only at visited stores: a van pulls away (one acceleration impulse) when it
+        // leaves a stop, ramps over the first and last STOP_RAMP_M metres of each leg at half
+        // speed, and drives through every node it is not visiting. The pre-2026-12-29 model
+        // charged an impulse at every node passed and had no ramps (PASS_IMPULSE = true,
+        // STOP_RAMP_M = 0); the setters exist to reproduce it in checks.
+        inline static bool PASS_IMPULSE = false;
+        inline static double STOP_RAMP_M = 40.0;
 
         // terrain: gravity on each ~100 m segment of the MST edges
         const double VAN_MASS_KG = 2500.0;      // e.g. eSprinter, empty
@@ -119,9 +126,14 @@ class Route {
         static double socReserve() { return SOC_RESERVE; }
         static void setArterialSpeed(double kmh) { ARTERIAL_SPEED = kmh; }
         static double arterialSpeed() { return ARTERIAL_SPEED; }
+        static void setPassImpulse(bool on) { PASS_IMPULSE = on; }
+        static void setStopRamp(double metres) { STOP_RAMP_M = metres; }
+        static double stopRamp() { return STOP_RAMP_M; }
         // km/h on the network edge a -> b before slope, rain and load: the arterial speed, or a
-        // town road's band by edge length
-        double notionalSpeed(int a, int b, double step_dist, const MST& spanning_tree);
+        // town road's band by the length of its road (the whole original road when the edge is a
+        // piece of one split by added stores)
+        double notionalSpeed(int a, int b, double step_dist, const MST& spanning_tree,
+                             const vector<vector<int>>& distanceMatrix);
         // minutes along the single network edge a -> b, no load and no rain, unrounded
         double edgeMinutes(int a, int b, const vector<vector<int>>& distanceMatrix,
                            const vector<vector<double>>& slopeMatrix, const MST& spanning_tree);

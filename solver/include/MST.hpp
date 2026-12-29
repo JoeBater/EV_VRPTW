@@ -28,6 +28,10 @@ struct pair_hash {
 //                         (network/*_ring.txt): junction nodes after the sites, and edges of
 //                         class town or arterial. Paths come from setPaths (Instance runs
 //                         Dijkstra), so getSteps may pass through junctions.
+// Any of the edge formats may also carry road lines:
+//   "R u0 v0 : s1 s2 ..." the stores added along the original road u0-v0 (dataprep extend.py),
+//                         in order from u0. The road is the chain u0-s1-...-v0; each piece
+//                         keeps the road's speed, set by the whole road's length.
 class MST
 {
 
@@ -49,6 +53,9 @@ public:
     struct Edge { int u, v; bool arterial; };
     const std::vector<Edge>& edges() const { return network_edges; }
     bool isArterial(int from, int to) const;
+    // the original road (u0, v0) the edge from-to is a piece of, or nullptr if it is a whole road
+    const std::pair<int, int>* roadOf(int from, int to) const;
+    size_t roadCount() const { return road_count; }
     int nodeCount() const { return node_count; }
     // shortest paths by the given weight w[a][b] (minutes or metres; < 0 = no edge),
     // stored as next hops for getSteps
@@ -71,6 +78,8 @@ private:
     std::vector<int> junctions;
     std::vector<std::vector<int>> next_hop;
     std::unordered_map<std::pair<int, int>, bool, pair_hash> arterial;
+    std::unordered_map<std::pair<int, int>, std::pair<int, int>, pair_hash> road_of;
+    size_t road_count = 0;
     int node_count = 0;
     void buildTree(const std::vector<std::pair<int, int>>& edges);
     std::unordered_map<std::pair<int, int>, std::vector<EdgeSegment>, pair_hash> profiles;
