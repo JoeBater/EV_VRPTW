@@ -619,6 +619,7 @@ void Instance::flattenCity() {
 
 void Instance::useCompleteGraph() {
     spanning_tree.clear();  // getSteps() then returns {} = direct traversal
+    computePaths();         // so the search's networkDistance is the direct distance too, not the tree's
 }
 
 void Instance::displayDistanceMatrix() {

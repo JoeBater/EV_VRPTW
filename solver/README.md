@@ -44,35 +44,56 @@ solver/
 
 #### exp1 results by size (December 2026)
 
-> **Previous vehicle model.** These numbers come from the model in use until 2026-12-28, which charged a
-> stop and start at every node a van passed and had no 40 m ramps (see [Energy model](#energy-model)).
-> They will be replaced after the re-runs; the old results are archived in
-> `results/solutions/archive_2026-12-28_pre_stop_model/`.
-
-These cover all 16 benchmarks at 400 to 1000 stores, on both networks and in all 20 cities. 1b and 1c cover all 365
-days. Here a day is **feasible** if no stop is late at all and no van runs flat. That is stricter than exp2's *good
-day*, which allows up to 5 minutes' lateness, so the shares below are much lower than exp2's.
+Run on 2026-12-30 under the current vehicle model (stop and pull away only at visited stores, 40 m at
+half speed at each end of a leg). They cover all 16 benchmarks at 100, 200, 400, 600i, 800i and 1000i
+stores, on both networks and in all 20 cities; 1b and 1c cover all 365 days of 2024. A day is
+**feasible** if no stop is late at all and no van runs flat. That is stricter than exp2's *good day*,
+which allows up to 5 minutes' lateness.
 
 **Feasible days** (tree / ring):
 
-| Mode | 400 | 600 | 800 | 1000 |
-|---|---|---|---|---|
-| 1a terrain | 67.2% / 64.1% | 54.7% / 54.1% | 53.1% / 48.1% | 41.6% / 42.5% |
-| 1b weather | 73.3% / 76.0% | 73.4% / 70.8% | 73.1% / 72.7% | 69.5% / 67.4% |
-| 1c terrain and weather | 50.6% / 49.3% | 42.4% / 39.6% | 39.2% / 37.4% | 29.3% / 29.6% |
+| Mode | 100 | 200 | 400 | 600i | 800i | 1000i |
+|---|---|---|---|---|---|---|
+| 1a terrain | 69.1% / 63.1% | 63.1% / 64.4% | 52.2% / 41.6% | 55.0% / 46.6% | 34.4% / 35.6% | 27.2% / 47.2% |
+| 1b weather | 81.8% / 82.3% | 77.8% / 79.5% | 70.3% / 66.4% | 68.1% / 69.8% | 66.6% / 65.9% | 63.7% / 68.8% |
+| 1c terrain and weather | 59.0% / 54.4% | 48.5% / 52.8% | 37.1% / 27.7% | 37.1% / 33.4% | 24.9% / 24.5% | 17.4% / 32.3% |
 
-- **Flatland plans get more fragile as stores are added, and terrain drives it.** From 400 to 1000 stores:
-  - Terrain-only feasibility falls by about 25 points; weather-only by only 4–8.
-  - Each van makes more stops in a tighter schedule, and many added customers share a site with overlapping windows.
-  - That leaves less slack, so the minutes added by hills push a stop past its window.
-- **The failures stay small.** On a failing 1c day the median is 2–3 late stops and 2–3 minutes' total lateness, about
-  1% of stops, at every size.
-- **Battery is not the constraint.** No van runs flat at 600–1000 stores.
-  - Days with a van below the 20% reserve fall from 4–5% (1c, 400) to 0.5–2% (1000).
-  - The larger fleets mean shorter routes.
-- **The ring changes almost nothing.** It is within a few points of the tree everywhere, as at 400.
-- **The 2-series is noisy.** In 1c the 1-series falls steadily (tree 45% → 26%), while the 2-series swings between
-  sizes (tree 60%, 37%, 46%, 34%). There are only six 2-series benchmarks, each with long routes.
+**Days with a van below the 20% reserve** (1c, tree / ring): 3.0% / 2.1% at 100, 2.1% / 2.2% at 400,
+0.4% / 0.2% at 600i and almost none from 800i up. Terrain alone (1a) never takes a van below it.
+
+- **Flatland plans get more fragile as stores are added, and terrain drives it.**
+  - From 100 to 1000i stores, terrain-only feasibility falls by about 40 points on the tree; weather-only
+    by about 18.
+  - Each van makes more stops in a tighter schedule, so the minutes added by hills push a stop past its
+    window.
+- **The failures stay small.** On a failing 1c day the median is 1–2 late stops and 2–3 minutes' total
+  lateness, 1% of stops at 100 and 0.2% at 1000i.
+- **Battery is not the constraint.** A van runs flat on 149 of about 1.4 million city-days, all in 1c at
+  100–400 stores, and none at 600i and above. The lowest charge on a 1c day averages 62–67%.
+- **The ring is noisy against the tree.** It is 4–9 points worse at 400 and 600i in 1c, but 15 points
+  better at 1000i. Most of the swing is in the six 2-series benchmarks, each with long routes: in 1c their
+  tree share goes 64%, 56%, 40%, 38%, 10%, 17% with size, while the 1-series falls more steadily (56% to 18%).
+
+**Against the previous vehicle model.** The previous model charged a stop and start at every node a van passed
+and had no 40 m ramps. Its exp1 results are archived in `results/solutions/archive_2026-12-28_pre_stop_model/`.
+At 100–400 stores the instances are the same, so the two can be compared directly:
+
+| 1c feasible (tree / ring) | 100 | 200 | 400 |
+|---|---|---|---|
+| previous model | 63.3% / 75.2% | 50.3% / 59.4% | 50.6% / 49.3% |
+| current model | 59.0% / 54.4% | 48.5% / 52.8% | 37.1% / 27.7% |
+
+- **The battery is better off.**
+  - Days with a van below the reserve roughly halve (1c at 400: 4.0% / 4.7% → 2.1% / 2.2%).
+  - Days with a van running flat fall from 621 to 149.
+  - Mean lowest charge in 1c rises from 61% to 64%.
+- **Time windows are held less often**, by 13–23 points under terrain (1a and 1c) at 400 stores.
+  - The 40 m slow-down and pull-away add about 10 s per stop at 25 km/h. With Solomon's tight windows, that
+    eats the little slack the plans had.
+  - The previous model's plans, re-simulated under the current model, are late even on a flat 20 °C day:
+    only 23 of 96 stay on time, and 1c feasibility at 400 falls to 0% on the tree.
+  - Re-solved plans absorb the ramps on the flat (all 96 are clean) but are left with less slack for hills.
+
 - `exp2`: **re-planning for terrain and weather**. For each benchmark and city, starting from the
   flatland baseline with its fleet, re-plans under each model with the same extra iterations and
   seed, then judges every plan under the city's terrain and real weather on all 365 days:
@@ -99,7 +120,9 @@ day*, which allows up to 5 minutes' lateness, so the shares below are much lower
 
 > **Previous vehicle model.** These numbers come from the model in use until 2026-12-28, which charged a
 > stop and start at every node a van passed and had no 40 m ramps (see [Energy model](#energy-model)).
-> They will be replaced after the re-runs; the old results are archived in
+> The 600–1000 rows are on the first expansion set (stores on 100 m checkpoints), since archived in
+> `data/archive/stores_100m/`; the re-runs use the interpolated 600i–1000i set instead. They will be
+> replaced after the re-runs; the old results are archived in
 > `results/solutions/archive_2026-12-28_pre_stop_model/`.
 
 Phase 1 on all 96 benchmarks (100 to 1000 stores) × 20 cities, 20,000 iterations per plan. Phases 2 and 3 were run on a
@@ -199,9 +222,8 @@ The summary's `start` column says which (`solomon` or `random`). Every published
 feasible in this model on the flat complete graph, at exactly Solomon's distance × 50 m,
 because travel here is never slower than Solomon's one unit per minute.
 
-The extended benchmarks (`<benchmark>_200`, `_400`, `_600`, `_800`, `_1000`, and the interpolated
-`_600i`, `_800i`, `_1000i`, from dataprep `extend.py`; each size contains
-the one before) have no published solutions. They warm-start from the previous size's baseline
+The extended benchmarks (`<benchmark>_200`, `_400`, and the interpolated `_600i`, `_800i`, `_1000i`,
+from dataprep `extend.py`; each size contains the one before) have no published solutions. They warm-start from the previous size's baseline
 (`r101` for `r101_200`, `r101_200` for `r101_400`):
 - its routes are kept as they are;
 - the stores added since are split by angle around the depot into extra vehicles;
@@ -209,8 +231,9 @@ the one before) have no published solutions. They warm-start from the previous s
   5 more attempts.
 
 The start file is `extended_start.txt` and the `start` column names the previous benchmark. So run
-the sizes in order: 100, 200, 400, 600, 800, then 1000. The interpolated series starts from the
-400s (`r101_400` for `r101_600i`, `r101_600i` for `r101_800i`).
+the sizes in order: 100, 200, 400, 600i, 800i, then 1000i (`r101_400` for `r101_600i`, `r101_600i` for
+`r101_800i`). The first 600–1000 set (`_600`, `_800`, `_1000`, stores on 100 m checkpoints) was retired on
+2026-12-29 and is no longer a benchmark; its files are in `data/archive/stores_100m/`.
 
 ## Building
 
@@ -293,16 +316,20 @@ committed; generate the others with `dataprep/`.
   [exp1 results by size](#exp1-results-by-size-december-2026)).
 - [x] exp2 phase 1 on the 600-, 800- and 1000-store benchmarks (see
   [exp2 results](#exp2-results-ring-network-december-2026)).
-- [ ] Re-run exp2 at 600–1000 stores with more iterations, to test whether the budget limits re-planning there.
+- [ ] Re-run exp2 at 600i–1000i stores with more iterations, to test whether the budget limits re-planning there.
 - [x] **Stop-and-go only at visited stores** (2026-12-28). The impulse at every passed node is gone, 40 m
   ramps are added at each visited stop, and split roads keep their speed (road lines). See
   [Energy model](#energy-model). The old-model results are archived.
-- [ ] **Re-run everything under the new vehicle model**:
-  - exp0 and exp0a;
-  - exp1;
-  - exp2 phase 1 on all sizes, with phases 2 and 3 on the pilot;
-  - on both networks, for both the 600–1000 set and the interpolated 600i–1000i set.
-  Then rewrite the results sections.
+- [ ] **Re-run everything under the new vehicle model**, on both networks, at 100–400 stores and on the
+  interpolated 600i–1000i set (the first 600–1000 set is archived):
+  - [x] exp0 and exp0a (2026-12-29). All 240 baselines are clean; only rc104_400 needed a second fleet
+    size (35 vans), on the ring and the complete graph. Against the previous model, distance is within
+    0.3% and fleets within 3 vans per size.
+  - [x] exp1 (2026-12-30; see [exp1 results by size](#exp1-results-by-size-december-2026)).
+  - [ ] exp2 phase 1 on all sizes, with phases 2 and 3 on the pilot; then rewrite its results section.
+- [x] **exp0a searched with tree distances.** Since the fastest-path change of 2026-12-19, `useCompleteGraph()`
+  cleared the tree but kept the search's `networkDistance` from it, so exp0a optimised tree distances while
+  driving the complete graph (5–16% longer). Fixed on 2026-12-29; the archived exp0a results predate the bug.
 - [x] **Strengthen the LNS before exp2** (see [Search](#search)).
 - [x] **Loading rule was off by one stop.** The leg into stop *i* (counting from 0) carried the total
   less the demands of stops 1..*i*, not 0..*i*-1: the next stop's demand had been dropped instead of the

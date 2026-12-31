@@ -99,6 +99,12 @@ data/processed/plots/**
 # Solomon layouts with stores added (dataprep extend.py): small, and the source of every city file
 !data/raw/extended/*.csv
 !data/raw/cities.csv
+# Retired instance sets (data/archive/<set>/, same layout as data/): the same files as above stay committed
+!data/archive/*/raw/extended/*.csv
+!data/archive/*/processed/mst/*.txt
+!data/archive/*/processed/network/*.txt
+data/archive/*/processed/edge_samples/**
+data/archive/*/processed/plots/**
 !data/**/.gitkeep
 !data/**/README.md
 
